@@ -219,7 +219,7 @@ Declared ranges are from `package.json`; locked versions and licenses from the l
 
 ### This project's license
 
-A11y Studio is licensed under the GNU Affero General Public License, version 3 (`AGPL-3.0-only`, see [`LICENSE`](../../LICENSE)). Agencies can ask for a separate written exception: see [License](../../README.md#license).
+A11y Studio is licensed under the GNU Affero General Public License, version 3 (`AGPL-3.0-only`, see [`LICENSE`](../../LICENSE)).
 
 ### Bundled fonts
 

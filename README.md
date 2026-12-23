@@ -138,9 +138,3 @@ Copyright (C) 2026 DigitalPhantoms
 A11y Studio is licensed under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). You may use, change and share it. If you distribute it, or let people use a modified version over a network, the AGPL requires you to offer those people the corresponding source code under the same license.
 
 Third-party packages and the fonts in `public/pdf-fonts/` keep their own licenses.
-
-### Exceptions for agencies
-
-If your agency wants to use A11y Studio but needs a waiver of the AGPL's source-sharing requirement, contact the copyright holder to ask about a separate written exception. [Open an issue](https://github.com/DigitalPhantoms/a11y-studio/issues/new?title=License%20exception%20request) titled "License exception request". Issues are public, so leave out confidential details; we can arrange a private way to talk from there.
-
-Exceptions are decided case by case. Unless you have a signed written exception, the AGPL applies in full.
