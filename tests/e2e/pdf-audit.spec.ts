@@ -130,4 +130,40 @@ test.describe("PDF audit", () => {
       "This file couldn’t be read as a PDF. Choose a PDF file and try again.",
     );
   });
+
+  test("a file chosen before the page's scripts have loaded is still audited", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/audit-pdf", { waitUntil: "commit" });
+    await page.getByLabel("PDF file").setInputFiles({
+      name: "early.pdf",
+      mimeType: "application/pdf",
+      buffer: await taggedPdf(),
+    });
+    release();
+    await expect(page.getByRole("heading", { name: "Results for early.pdf" })).toBeFocused();
+  });
+
+  test("a file the browser can't open gets its own message, and can be chosen again", async ({ page }) => {
+    // The first read fails, as when the file has been moved.
+    await page.addInitScript(() => {
+      const read = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = function () {
+        Blob.prototype.arrayBuffer = read;
+        return Promise.reject(new DOMException("Not found", "NotFoundError"));
+      };
+    });
+    await page.goto("/audit-pdf");
+    const input = page.getByLabel("PDF file");
+    await input.setInputFiles({ name: "report.pdf", mimeType: "application/pdf", buffer: await taggedPdf() });
+    await expect(page.getByRole("alert").filter({ hasText: "file" })).toHaveText(
+      "This file couldn’t be opened. Choose it again.",
+    );
+    await expect(input).toHaveValue("");
+    await auditFile(page, "report.pdf", await taggedPdf());
+  });
 });

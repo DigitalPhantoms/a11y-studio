@@ -16,6 +16,7 @@ import {
   PdfAuditError,
   readPdfForAudit,
   TOO_LARGE,
+  UNREADABLE,
   type AuditedPdf,
 } from "../lib/pdf-audit/read";
 import {
@@ -38,6 +39,15 @@ type AuditResult = {
   manualReviews: ManualReview[];
   preview: ScreenReaderPreview;
 };
+
+/** The file's bytes. The browser can refuse, for example if the file has moved. */
+async function readBytes(file: File) {
+  try {
+    return new Uint8Array(await file.arrayBuffer());
+  } catch {
+    throw new PdfAuditError(UNREADABLE);
+  }
+}
 
 async function loadPdfjs() {
   const pdfjs = await import("pdfjs-dist");
@@ -62,6 +72,9 @@ export default function PdfAudit() {
   // Labels of the manual items confirmed for this file. Never stored.
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
   const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // The last file handled. A choice made as the page starts can arrive twice.
+  const handled = useRef<File | null>(null);
   // Only the latest file's audit is shown, if another is chosen mid-read.
   const run = useRef(0);
 
@@ -70,9 +83,18 @@ export default function PdfAudit() {
     if (result) resultsHeading.current?.focus();
   }, [result]);
 
+  // The page is pre-rendered, so a file can be chosen before React listens for
+  // it. Announce that choice again, or it would be shown but never read.
+  useEffect(() => {
+    const input = fileInput.current;
+    if (input?.files?.length) input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, []);
+
   async function auditFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file || file === handled.current) return;
+    handled.current = file;
     const id = (run.current += 1);
     setError("");
     setResult(null);
@@ -86,7 +108,7 @@ export default function PdfAudit() {
     setProgress("Opening the PDF…");
     try {
       // Read in this browser; the file is never uploaded.
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = await readBytes(file);
       // Before reading: pdf.js may take the bytes over.
       const fingerprint = await fingerprintBytes(bytes);
       const pdf = await readPdfForAudit(bytes, {
@@ -108,7 +130,10 @@ export default function PdfAudit() {
     } catch (caught) {
       if (run.current !== id) return;
       setProgress("");
-      setError(caught instanceof PdfAuditError ? caught.message : NOT_A_PDF);
+      const message = caught instanceof PdfAuditError ? caught.message : NOT_A_PDF;
+      setError(message);
+      // Browsers don't report the same file chosen twice, so let it be new.
+      if (message === UNREADABLE) input.value = "";
     } finally {
       if (run.current === id) setBusy(false);
     }
@@ -175,6 +200,7 @@ export default function PdfAudit() {
           disabled={busy}
           id="audit-file"
           onChange={(event) => void auditFile(event)}
+          ref={fileInput}
           type="file"
         />
         <p className="field-hint" id="audit-file-hint">

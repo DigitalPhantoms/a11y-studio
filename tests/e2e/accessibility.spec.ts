@@ -6,6 +6,7 @@
  * focused tests below and by the manual review in
  * docs/compliance/accessibility-conformance.md.
  */
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import type { Template } from "../../app/types/template";
 import { IMAGES, minimalDocument } from "../fixtures/documents";
@@ -110,7 +111,12 @@ for (const theme of ["light", "dark"] as const) {
 
     test("PDF audit results and report form meet WCAG 2.2 AA in axe", async ({ page }) => {
       await page.goto("/audit-pdf");
-      await page.getByLabel("PDF file").setInputFiles("tests/fixtures/baselines/kitchen-sink.pdf");
+      // Sent as contents: Playwright's WebKit sometimes can't read a file given by path.
+      await page.getByLabel("PDF file").setInputFiles({
+        name: "kitchen-sink.pdf",
+        mimeType: "application/pdf",
+        buffer: await readFile("tests/fixtures/baselines/kitchen-sink.pdf"),
+      });
       await expect(page.getByRole("heading", { name: "Download an optional review report" })).toBeVisible();
       await expectNoViolations(page);
     });

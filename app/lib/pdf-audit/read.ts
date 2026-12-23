@@ -39,6 +39,7 @@ export class PdfAuditError extends Error {
   }
 }
 
+export const UNREADABLE = "This file couldn’t be opened. Choose it again.";
 export const NOT_A_PDF = "This file couldn’t be read as a PDF. Choose a PDF file and try again.";
 export const ENCRYPTED_PDF =
   "This PDF is protected with a password or permissions, so its tags can’t be read here. Save an unprotected copy in the program that made it, then check that copy.";
