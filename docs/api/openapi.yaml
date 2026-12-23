@@ -1,0 +1,834 @@
+openapi: 3.1.0
+info:
+  title: A11y Studio sync API
+  version: "1.1.0"
+  summary: The contract between A11y Studio and a backend that stores users' work.
+  description: |
+    A11y Studio's HTTP data adapter (`app/lib/platform/adapters/data-http.ts`)
+    speaks this contract, and the reference server in `server/` implements
+    it. Any backend that serves it, in any language, works with the app
+    unchanged: set `NEXT_PUBLIC_A11Y_DATA=http` and
+    `NEXT_PUBLIC_A11Y_API_URL` to its base URL.
+
+    **Authentication.** Every route except `/healthz` takes
+    `Authorization: Bearer <access token>` from the configured OpenID Connect
+    provider. The backend checks the token and uses its `sub` claim as the
+    user id. A user can read and write only their own records and assets.
+    The app sends no cookies.
+
+    **CORS.** Allow the app's origin, the `Authorization` and
+    `Content-Type` request headers, and `GET, PUT, POST, PATCH, DELETE,
+    OPTIONS`. Do not allow credentials.
+
+    **Errors.** Error replies are `{ "error": "...", "code": "..." }`. The
+    message is written for people; `code`, when present, is a stable reason
+    the app acts on: `quota` (a storage limit was reached), `not_member` (not
+    in the organization), `forbidden`, `not_synced`, `unknown_user`,
+    `invite_invalid`, `invite_email`, `self_lockout`, `has_children`,
+    `too_deep`, `root`, `gone`, `org_disabled`.
+
+    **Limits.** A backend may cap what each user stores (characters of record
+    JSON plus image bytes, and the number of live records). A write that
+    would pass the cap is refused with `413` and code `quota`; `GET /v1/me`
+    reports `usage` and `limit`.
+
+    **Organizations (optional).** A backend may group users into one
+    organization, with departments, divisions and teams under it, and let
+    them share templates and documents (tags Organization and Sharing). The
+    app shows these features only when `GET /v1/me` returns a non-null `org`.
+    A backend without them returns `org: null`, and `404` with code
+    `org_disabled` on those routes. With them on, the reference server lets
+    only members read and write records and assets (`403`, code
+    `not_member`).
+
+    **Records.** The app stores four kinds of record, each a JSON object:
+    `template` (a saved template, id = template id), `builder` (the Template
+    Builder draft, id = `draft`), `drafts` (the document drafts of one
+    template, id = template id) and `document` (a finished document, id =
+    document id). The backend stores them as opaque JSON; the app validates
+    everything it reads. Images inside records are replaced by
+    `a11y-asset:sha256-<hex>` references and stored as assets.
+
+    **Versions and changes.** Every write gives the record a new `version`
+    (an opaque string). Writes are conditional: `baseVersion` must equal the
+    current version, or be `null` to create a record that does not exist or
+    was removed; otherwise the reply is `409` with the current record.
+    `GET /v1/records` lists records changed after a cursor, oldest change
+    first, each once in its latest state, with removed records as
+    tombstones. Changes must be listed in the order they were committed, so
+    a client never skips one: the reference server uses one increasing
+    sequence and, on PostgreSQL, a per-user lock.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: https://api.example.org
+security:
+  - bearer: []
+tags:
+  - name: Sync
+    description: The user's own records and images.
+  - name: Organization
+    description: Units, members, invitations, limits and the activity log.
+  - name: Sharing
+    description: Templates and documents shared between members.
+paths:
+  /healthz:
+    get:
+      summary: Liveness check
+      security: []
+      responses:
+        "200":
+          description: Running
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+  /v1/me:
+    get:
+      tags: [Sync]
+      summary: The signed-in user, their storage, and their organization
+      description: |
+        The reference server also applies open invitations for the user's
+        verified email here, and joins them to the organization when sign-up
+        is open or their email domain is listed. It does the same on any
+        request from someone who is not yet a member.
+      responses:
+        "200":
+          description: The user the token belongs to
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId]
+                properties:
+                  userId: { type: string }
+                  name: { type: [string, "null"] }
+                  email: { type: [string, "null"] }
+                  usage: { $ref: "#/components/schemas/Usage" }
+                  limit: { $ref: "#/components/schemas/Limit" }
+                  org:
+                    oneOf:
+                      - { type: "null" }
+                      - type: object
+                        required: [name, rootId, member, admin]
+                        properties:
+                          name: { type: string }
+                          rootId: { type: string }
+                          member: { type: boolean }
+                          admin: { type: boolean, description: Admin of at least one unit. }
+                          organizationAdmin: { type: boolean, description: Admin of the whole organization. }
+                          configAdmin: { type: boolean, description: Named an admin in the server's settings. }
+                          units:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id: { type: string }
+                                name: { type: string }
+                                level: { $ref: "#/components/schemas/Level" }
+                                role: { $ref: "#/components/schemas/Role" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/me/data:
+    delete:
+      tags: [Sync]
+      summary: Delete everything the user has stored
+      description: |
+        Turns every record into a tombstone (so the user's other devices remove
+        their copies on their next sync), deletes every asset, and withdraws
+        everything the user shared. The account and its memberships stay. Allowed outside the
+        organization too.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/records:
+    get:
+      tags: [Sync]
+      summary: Records changed after a cursor
+      parameters:
+        - name: since
+          in: query
+          description: A `cursor` from an earlier reply. Omit for everything.
+          schema: { type: string, pattern: "^[0-9]{0,19}$" }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        "200":
+          description: One page of changes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records, cursor]
+                properties:
+                  records:
+                    type: array
+                    items: { $ref: "#/components/schemas/Record" }
+                  cursor: { type: string, description: Pass as `since` for later changes. }
+                  more: { type: boolean, description: More changes are waiting. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/records/{kind}/{id}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Kind" }
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 200 }
+    put:
+      tags: [Sync]
+      summary: Create or update a record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, baseVersion]
+              properties:
+                data: { type: object, description: The record, as the app stores it. }
+                baseVersion:
+                  type: [string, "null"]
+                  description: The version this write replaces; null to create.
+      responses:
+        "200": { $ref: "#/components/responses/Written" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { description: "Larger than the server allows (reference server default 5 MB), or code `quota`: the user's storage limit." }
+    delete:
+      tags: [Sync]
+      summary: Remove a record (leaves a tombstone)
+      description: Also withdraws every share of the record.
+      parameters:
+        - name: baseVersion
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Written" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/assets/{hash}:
+    parameters:
+      - name: hash
+        in: path
+        required: true
+        schema: { type: string, pattern: "^sha256-[0-9a-f]{64}$" }
+    put:
+      tags: [Sync]
+      summary: Store an image under its SHA-256
+      description: |
+        Idempotent. The backend checks that the bytes hash to `hash` and that
+        they are the image type the Content-Type names.
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+          image/gif: { schema: { type: string, format: binary } }
+      responses:
+        "204": { description: Stored }
+        "400": { description: The hash does not match the bytes. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { description: "Larger than the server allows (reference server default 2 MB), or code `quota`." }
+        "415": { description: Not a PNG, JPEG, WebP or GIF image. }
+    get:
+      tags: [Sync]
+      summary: Read an image
+      responses:
+        "200":
+          description: The image, with its Content-Type
+          content:
+            image/*: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: This user has no asset with that hash. }
+  /v1/org:
+    get:
+      tags: [Organization]
+      summary: The organization's units, with the caller's role and rights in each
+      responses:
+        "200":
+          description: Every unit (unit names are visible to all members)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  rootId: { type: string }
+                  units:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/Unit" }
+                        - type: object
+                          properties:
+                            yourRole: { oneOf: [{ $ref: "#/components/schemas/Role" }, { type: "null" }] }
+                            canAdmin: { type: boolean }
+                            canShare: { type: boolean }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/OrgDisabled" }
+  /v1/org/units:
+    post:
+      tags: [Organization]
+      summary: Add a unit under another (admins of the parent)
+      description: "The level follows the parent's; teams can't have sub-units (`409`, code `too_deep`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parentId, name]
+              properties:
+                parentId: { type: string }
+                name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Unit" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /v1/org/units/{unitId}:
+    parameters:
+      - { $ref: "#/components/parameters/UnitId" }
+    patch:
+      tags: [Organization]
+      summary: Rename a unit (its admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 100 } } }
+      responses:
+        "200": { description: Renamed, content: { application/json: { schema: { $ref: "#/components/schemas/Unit" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [Organization]
+      summary: Remove an empty unit (admins of the unit above)
+      description: "Removes its memberships, invitations, limits and shares. Refused for the root (`root`) and for units with sub-units (`has_children`)."
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /v1/org/units/{unitId}/members:
+    parameters:
+      - { $ref: "#/components/parameters/UnitId" }
+    get:
+      tags: [Organization]
+      summary: Members of a unit (its admins)
+      parameters:
+        - name: subtree
+          in: query
+          description: "`1` to include the members of every unit below."
+          schema: { type: string, enum: ["1"] }
+      responses:
+        "200":
+          description: Memberships, with each person's last activity and storage use
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/Person" }
+                        - type: object
+                          properties:
+                            unitId: { type: string }
+                            role: { $ref: "#/components/schemas/Role" }
+                            joinedAt: { type: string, format: date-time }
+                            lastSeenAt: { type: [string, "null"], format: date-time }
+                            usage: { $ref: "#/components/schemas/Usage" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/units/{unitId}/members/{userId}:
+    parameters:
+      - { $ref: "#/components/parameters/UnitId" }
+      - { $ref: "#/components/parameters/UserId" }
+    put:
+      tags: [Organization]
+      summary: Add someone who has signed in, or change their role (its admins)
+      description: |
+        The only way, with adding by email, to make someone an admin. The
+        caller must be an admin of this unit or one above it, so a team admin
+        can't make anyone an admin of the division. An admin can't remove
+        their own only admin role over a unit (`409`, code `self_lockout`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/Role" } } }
+      responses:
+        "200": { description: Saved }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Code `unknown_user`: nobody with that id has signed in. Invite them by email." }
+        "409": { $ref: "#/components/responses/Refused" }
+    delete:
+      tags: [Organization]
+      summary: Remove someone from a unit (its admins)
+      responses:
+        "204": { description: Removed }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /v1/org/units/{unitId}/invites:
+    parameters:
+      - { $ref: "#/components/parameters/UnitId" }
+    get:
+      tags: [Organization]
+      summary: Invitations to a unit (its admins). Never includes link codes.
+      responses:
+        "200":
+          description: Invitations, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invites: { type: array, items: { $ref: "#/components/schemas/Invite" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Organization]
+      summary: Add someone by email, or create an invitation link (its admins)
+      description: |
+        With `email`: if someone with that verified email has signed in, they
+        are added at once (`200` with `added`); otherwise an invitation is kept
+        and applied when they first sign in with it (`201`). Without `email`:
+        a link is created and its code returned once as `token`; only its
+        SHA-256 is stored. The app builds `<app>/invite#<token>`. A link's
+        `role` is `publisher` or `member`; `admin` is refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                role: { $ref: "#/components/schemas/Role" }
+                expiresInDays: { type: integer, minimum: 1, maximum: 90, description: "Default 7 for links, 30 for email." }
+                maxUses: { type: [integer, "null"], minimum: 1, description: "Links only. Null: any number." }
+      responses:
+        "200":
+          description: Added at once
+          content:
+            application/json:
+              schema: { type: object, properties: { added: { $ref: "#/components/schemas/Person" } } }
+        "201":
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite: { $ref: "#/components/schemas/Invite" }
+                  token: { type: string, description: The link's code. Shown once. }
+        "400": { description: "Code `admin_link`: a link can't make someone an admin." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/invites/{inviteId}:
+    delete:
+      tags: [Organization]
+      summary: Withdraw an invitation (admins of its unit)
+      parameters:
+        - { name: inviteId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Withdrawn }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/invites/accept:
+    post:
+      tags: [Organization]
+      summary: Join with an invitation link's code (open to people outside the organization)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [token], properties: { token: { type: string } } }
+      responses:
+        "200":
+          description: Joined. A higher role already held in the unit is kept.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unit: { $ref: "#/components/schemas/Unit" }
+                  role: { $ref: "#/components/schemas/Role" }
+        "403": { description: "Code `invite_email`: the invitation is for another email address." }
+        "410": { description: "Code `invite_invalid`: expired, withdrawn, used up, unknown, or an older link for the admin role." }
+  /v1/org/units/{unitId}/limits:
+    parameters:
+      - { $ref: "#/components/parameters/UnitId" }
+    get:
+      tags: [Organization]
+      summary: A unit's per-person limit, the limits above it, and the server default (its admins)
+      responses:
+        "200":
+          description: Limits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  limit: { $ref: "#/components/schemas/Limit" }
+                  fromAbove: { $ref: "#/components/schemas/Limit" }
+                  defaults: { $ref: "#/components/schemas/Limit" }
+    put:
+      tags: [Organization]
+      summary: Set a unit's per-person limit (its admins)
+      description: |
+        The tightest limit on the path from the root applies to a unit, so a
+        unit can only tighten its parent's. Someone in several units gets the
+        most generous of theirs; units with none set give the server default.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Limit" }
+      responses:
+        "200": { description: Saved }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/users:
+    get:
+      tags: [Organization]
+      summary: Find people by name or email
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - name: scope
+          in: query
+          description: "`members` (default): people in the organization. `all`: everyone who has signed in (admins only)."
+          schema: { type: string, enum: [members, all] }
+      responses:
+        "200":
+          description: Up to 20 people
+          content:
+            application/json:
+              schema: { type: object, properties: { users: { type: array, items: { $ref: "#/components/schemas/Person" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/users/{userId}:
+    parameters:
+      - { $ref: "#/components/parameters/UserId" }
+    get:
+      tags: [Organization]
+      summary: One person's units, storage use and limits (admins of one of their units)
+      responses:
+        "200":
+          description: The person
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/Person" }
+                  - type: object
+                    properties:
+                      lastSeenAt: { type: [string, "null"], format: date-time }
+                      units:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            name: { type: string }
+                            role: { $ref: "#/components/schemas/Role" }
+                      usage: { $ref: "#/components/schemas/Usage" }
+                      limit: { $ref: "#/components/schemas/Limit" }
+                      personalLimit: { oneOf: [{ $ref: "#/components/schemas/Limit" }, { type: "null" }] }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/users/{userId}/limits:
+    parameters:
+      - { $ref: "#/components/parameters/UserId" }
+    put:
+      tags: [Organization]
+      summary: Set one person's own limit, which replaces their units' (organization admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Limit" }
+      responses:
+        "200": { description: Saved }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/units/{unitId}/shares:
+    parameters:
+      - { $ref: "#/components/parameters/UnitId" }
+    get:
+      tags: [Sharing]
+      summary: What has been shared with a unit (its Publishers and admins)
+      responses:
+        "200":
+          description: Shares
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  shares:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        kind: { $ref: "#/components/schemas/ShareKind" }
+                        recordId: { type: string }
+                        title: { type: string }
+                        owner: { $ref: "#/components/schemas/Person" }
+                        sharedAt: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/org/audit:
+    get:
+      tags: [Organization]
+      summary: The activity log, newest first (admins of the unit)
+      description: |
+        Entries about the unit and the units below it. For the root unit,
+        organization admins see every entry. Entries hold ids, roles and
+        numbers, never titles or content.
+      parameters:
+        - { name: unitId, in: query, schema: { type: string }, description: Defaults to the root. }
+        - { name: before, in: query, schema: { type: string }, description: "The `next` of an earlier page." }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        at: { type: string, format: date-time }
+                        action:
+                          type: string
+                          description: "unit.create, unit.rename, unit.delete, member.add, member.role, member.remove, member.join, invite.create, invite.revoke, invite.accept, limit.set, share.create, share.remove"
+                        unitId: { type: [string, "null"] }
+                        unitName: { type: [string, "null"] }
+                        actor: { $ref: "#/components/schemas/Person" }
+                        target: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
+                        detail: { type: object }
+                  next: { type: [string, "null"] }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/shares:
+    post:
+      tags: [Sharing]
+      summary: Share one of your templates or documents with a person or a unit
+      description: |
+        The record must be on the server (`404`, code `not_synced`). People:
+        any member of the organization. Units: one you belong to, or one you
+        are a Publisher or admin of (or below one). Recipients see the owner's
+        latest version until the share is withdrawn or the record removed.
+        An admin who comes only from `A11Y_ORG_ADMIN_GROUPS` must first belong
+        to a unit (`409`, code `no_unit`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, recordId, target]
+              properties:
+                kind: { $ref: "#/components/schemas/ShareKind" }
+                recordId: { type: string }
+                target:
+                  type: object
+                  required: [type, id]
+                  properties:
+                    type: { type: string, enum: [user, unit] }
+                    id: { type: string }
+      responses:
+        "201": { description: Shared. Sharing again with the same target is a no-op. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Code `not_synced` or `unknown_user`." }
+  /v1/shares/outgoing:
+    get:
+      tags: [Sharing]
+      summary: What you have shared
+      responses:
+        "200": { description: "`{ shares: [{ id, kind, recordId, createdAt, target: { type, id, name } }] }`" }
+  /v1/shares/incoming:
+    get:
+      tags: [Sharing]
+      summary: What was shared with you or with your units (and the units above them)
+      description: One entry per item. If it reached you more than one way, `via` is the broadest (the organization before a department, and so on; a personal share last). Items whose owner left the organization are left out.
+      responses:
+        "200": { description: "`{ shares: [{ id, kind, recordId, title, updatedAt, sharedAt, owner, via }] }`" }
+  /v1/shares/{shareId}:
+    parameters:
+      - { name: shareId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Sharing]
+      summary: Read a shared item
+      responses:
+        "200":
+          description: The owner's latest version of the record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  kind: { $ref: "#/components/schemas/ShareKind" }
+                  recordId: { type: string }
+                  owner: { $ref: "#/components/schemas/Person" }
+                  record:
+                    type: object
+                    properties:
+                      version: { type: string }
+                      updatedAt: { type: string }
+                      data: { type: object }
+        "404": { description: "Not shared with you, or no longer there (code `gone`)." }
+    delete:
+      tags: [Sharing]
+      summary: Stop sharing (the owner, or Publishers and admins of the target unit)
+      responses:
+        "204": { description: Withdrawn }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/shares/{shareId}/assets/{hash}:
+    get:
+      tags: [Sharing]
+      summary: An image a shared item uses
+      description: Only hashes the shared record references are served.
+      parameters:
+        - { name: shareId, in: path, required: true, schema: { type: string } }
+        - { name: hash, in: path, required: true, schema: { type: string, pattern: "^sha256-[0-9a-f]{64}$" } }
+      responses:
+        "200":
+          description: The image
+          content:
+            image/*: { schema: { type: string, format: binary } }
+        "404": { description: Not shared with you, or not used by the item. }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: An access token from the configured OpenID Connect provider.
+  parameters:
+    UnitId: { name: unitId, in: path, required: true, schema: { type: string } }
+    UserId: { name: userId, in: path, required: true, schema: { type: string }, description: "The person's `sub`." }
+  schemas:
+    Role:
+      type: string
+      enum: [admin, publisher, member]
+      description: |
+        Applies in the unit and every unit below it; the highest held wins.
+        admin manages members, invitations, sub-units, limits and the activity
+        log; publisher shares with the unit and below and takes down what was
+        shared there; member uses what is shared and shares with their units.
+    Level:
+      type: string
+      enum: [organization, department, division, team]
+    Unit:
+      type: object
+      properties:
+        id: { type: string }
+        parentId: { type: [string, "null"] }
+        level: { $ref: "#/components/schemas/Level" }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+    Person:
+      type: object
+      properties:
+        userId: { type: string }
+        name: { type: [string, "null"] }
+        email: { type: [string, "null"] }
+    Usage:
+      type: object
+      properties:
+        records: { type: integer }
+        bytes: { type: integer, description: Characters of record JSON plus image bytes. }
+    Limit:
+      type: object
+      properties:
+        maxBytes: { type: [integer, "null"], description: Null for no limit. }
+        maxRecords: { type: [integer, "null"] }
+    Invite:
+      type: object
+      properties:
+        id: { type: string }
+        unitId: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        email: { type: [string, "null"] }
+        link: { type: boolean, description: An invitation link (its code is never listed). }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        maxUses: { type: [integer, "null"] }
+        uses: { type: integer }
+        revoked: { type: boolean }
+    ShareKind:
+      type: string
+      enum: [template, document]
+    Kind:
+      type: string
+      enum: [template, builder, drafts, document]
+    Record:
+      type: object
+      required: [kind, id, version, updatedAt]
+      properties:
+        kind: { $ref: "#/components/schemas/Kind" }
+        id: { type: string }
+        version: { type: string }
+        updatedAt: { type: string, format: date-time }
+        deleted: { type: boolean, description: A tombstone; `data` is absent. }
+        data: { type: object }
+    Error:
+      type: object
+      properties:
+        error: { type: string, description: A message to show to people. }
+        code: { type: string, description: A stable reason (see the description above). }
+  responses:
+    Written:
+      description: Saved
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [version, updatedAt]
+            properties:
+              version: { type: string }
+              updatedAt: { type: string, format: date-time }
+    Conflict:
+      description: The record's version is not `baseVersion`
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              current:
+                oneOf:
+                  - { $ref: "#/components/schemas/Record" }
+                  - { type: "null" }
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: "Not allowed: code `forbidden`, or `not_member` outside the organization"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Refused:
+      description: Refused for a reason in `code`
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    OrgDisabled:
+      description: "Code `org_disabled`: this backend has no organizations."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid or expired token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }

@@ -1,0 +1,307 @@
+{
+  "scannedAt": "2026-12-23T19:12:51.401Z",
+  "commit": "2ebf90e",
+  "mode": "full",
+  "tools": [
+    {
+      "tool": "Semgrep",
+      "kind": "SAST",
+      "version": "1.189.0",
+      "target": "Source code (p/owasp-top-ten, p/typescript, p/javascript, p/react, p/nodejs, p/secrets, p/dockerfile)",
+      "findings": [],
+      "errors": 4,
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    },
+    {
+      "tool": "Gitleaks",
+      "kind": "SAST",
+      "version": "v8.30.1",
+      "target": "Every commit in the git history",
+      "findings": [],
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    },
+    {
+      "tool": "npm audit (app)",
+      "kind": "SCA",
+      "version": "10.9.2",
+      "target": "package-lock.json, 566 packages",
+      "findings": [],
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    },
+    {
+      "tool": "npm audit (server)",
+      "kind": "SCA",
+      "version": "10.9.2",
+      "target": "server/package-lock.json, 45 packages",
+      "findings": [],
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    },
+    {
+      "tool": "OWASP ZAP baseline",
+      "kind": "DAST",
+      "version": "2.17.1",
+      "target": "Production build, local mode: spider + AJAX spider, passive rules",
+      "findings": [
+        {
+          "key": "zap:app:10055-5",
+          "rule": "10055-5",
+          "ruleId": "ZAP 10055-5",
+          "title": "CSP: script-src unsafe-inline",
+          "severity": "medium",
+          "confidence": "3",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-693"
+          ]
+        },
+        {
+          "key": "zap:app:10055-6",
+          "rule": "10055-6",
+          "ruleId": "ZAP 10055-6",
+          "title": "CSP: style-src unsafe-inline",
+          "severity": "medium",
+          "confidence": "3",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-693"
+          ]
+        },
+        {
+          "key": "zap:app:90004-2",
+          "rule": "90004-2",
+          "ruleId": "ZAP 90004-2",
+          "title": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+          "severity": "low",
+          "confidence": "2",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-693"
+          ]
+        },
+        {
+          "key": "zap:app:10096",
+          "rule": "10096",
+          "ruleId": "ZAP 10096",
+          "title": "Timestamp Disclosure - Unix",
+          "severity": "low",
+          "confidence": "1",
+          "location": "1 URL, e.g. /_next/static/media/pdf.worker.min.3rhk85vwt0vjb.mjs",
+          "cwe": [
+            "CWE-497"
+          ]
+        },
+        {
+          "key": "zap:app:120000-1",
+          "rule": "120000-1",
+          "ruleId": "ZAP 120000-1",
+          "title": "Information Disclosure - Information in Browser localStorage",
+          "severity": "info",
+          "confidence": "3",
+          "location": "8 URLs, e.g. /",
+          "cwe": [
+            "CWE-359"
+          ]
+        },
+        {
+          "key": "zap:app:10049-1",
+          "rule": "10049-1",
+          "ruleId": "ZAP 10049-1",
+          "title": "Non-Storable Content",
+          "severity": "info",
+          "confidence": "2",
+          "location": "2 URLs, e.g. /robots.txt",
+          "cwe": [
+            "CWE-524"
+          ]
+        },
+        {
+          "key": "zap:app:10049-3",
+          "rule": "10049-3",
+          "ruleId": "ZAP 10049-3",
+          "title": "Storable and Cacheable Content",
+          "severity": "info",
+          "confidence": "2",
+          "location": "4 URLs, e.g. /_next/static/chunks/1b69b271h5em3.js",
+          "cwe": [
+            "CWE-524"
+          ]
+        }
+      ],
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    },
+    {
+      "tool": "OWASP ZAP full scan",
+      "kind": "DAST",
+      "version": "2.17.1",
+      "target": "Production build, local mode: spider + AJAX spider, active attack rules",
+      "findings": [
+        {
+          "key": "zap:app:10055-5",
+          "rule": "10055-5",
+          "ruleId": "ZAP 10055-5",
+          "title": "CSP: script-src unsafe-inline",
+          "severity": "medium",
+          "confidence": "3",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-693"
+          ]
+        },
+        {
+          "key": "zap:app:10055-6",
+          "rule": "10055-6",
+          "ruleId": "ZAP 10055-6",
+          "title": "CSP: style-src unsafe-inline",
+          "severity": "medium",
+          "confidence": "3",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-693"
+          ]
+        },
+        {
+          "key": "zap:app:10106",
+          "rule": "10106",
+          "ruleId": "ZAP 10106",
+          "title": "HTTP Only Site",
+          "severity": "medium",
+          "confidence": "2",
+          "location": "1 URL, e.g. /?_rsc=1if2v",
+          "cwe": [
+            "CWE-311"
+          ]
+        },
+        {
+          "key": "zap:app:90004-2",
+          "rule": "90004-2",
+          "ruleId": "ZAP 90004-2",
+          "title": "Cross-Origin-Embedder-Policy Header Missing or Invalid",
+          "severity": "low",
+          "confidence": "2",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-693"
+          ]
+        },
+        {
+          "key": "zap:app:10096",
+          "rule": "10096",
+          "ruleId": "ZAP 10096",
+          "title": "Timestamp Disclosure - Unix",
+          "severity": "low",
+          "confidence": "1",
+          "location": "1 URL, e.g. /_next/static/media/pdf.worker.min.3rhk85vwt0vjb.mjs",
+          "cwe": [
+            "CWE-497"
+          ]
+        },
+        {
+          "key": "zap:app:120000-1",
+          "rule": "120000-1",
+          "ruleId": "ZAP 120000-1",
+          "title": "Information Disclosure - Information in Browser localStorage",
+          "severity": "info",
+          "confidence": "3",
+          "location": "12 URLs, e.g. /",
+          "cwe": [
+            "CWE-359"
+          ]
+        },
+        {
+          "key": "zap:app:10049-1",
+          "rule": "10049-1",
+          "ruleId": "ZAP 10049-1",
+          "title": "Non-Storable Content",
+          "severity": "info",
+          "confidence": "2",
+          "location": "2 URLs, e.g. /robots.txt",
+          "cwe": [
+            "CWE-524"
+          ]
+        },
+        {
+          "key": "zap:app:10049-3",
+          "rule": "10049-3",
+          "ruleId": "ZAP 10049-3",
+          "title": "Storable and Cacheable Content",
+          "severity": "info",
+          "confidence": "2",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-524"
+          ]
+        },
+        {
+          "key": "zap:app:10104",
+          "rule": "10104",
+          "ruleId": "ZAP 10104",
+          "title": "User Agent Fuzzer",
+          "severity": "info",
+          "confidence": "2",
+          "location": "5 URLs, e.g. /",
+          "cwe": [
+            "CWE-0"
+          ]
+        }
+      ],
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    },
+    {
+      "tool": "OWASP ZAP API scan",
+      "kind": "DAST",
+      "version": "2.17.1",
+      "target": "Reference API (server/), every route in docs/api/openapi.yaml, active rules, as an organization admin",
+      "findings": [
+        {
+          "key": "zap:api:100000-1",
+          "rule": "100000-1",
+          "ruleId": "ZAP 100000-1",
+          "title": "A Client Error response code was returned by the server",
+          "severity": "info",
+          "confidence": "3",
+          "location": "51 URLs, e.g. /v1/org/invites/inviteId",
+          "cwe": [
+            "CWE-388"
+          ]
+        },
+        {
+          "key": "zap:api:10049-1",
+          "rule": "10049-1",
+          "ruleId": "ZAP 10049-1",
+          "title": "Non-Storable Content",
+          "severity": "info",
+          "confidence": "2",
+          "location": "5 URLs, e.g. /healthz",
+          "cwe": [
+            "CWE-524"
+          ]
+        },
+        {
+          "key": "zap:api:10112",
+          "rule": "10112",
+          "ruleId": "ZAP 10112",
+          "title": "Session Management Response Identified",
+          "severity": "info",
+          "confidence": "3",
+          "location": "1 URL, e.g. /v1/me",
+          "cwe": []
+        }
+      ],
+      "scannedAt": "2026-12-23T19:12:51.402Z",
+      "commit": "2ebf90e",
+      "mode": "full"
+    }
+  ]
+}

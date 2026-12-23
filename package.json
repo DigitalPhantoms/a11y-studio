@@ -1,0 +1,57 @@
+{
+  "name": "a11y",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "dev": "next dev",
+    "dev:sync": "node scripts/dev-sync.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:sync": "playwright test -c playwright.sync.config.ts",
+    "test:e2e:install": "playwright install --with-deps chromium firefox webkit",
+    "docs:update": "node scripts/docs/generate.mjs",
+    "docs:check": "node scripts/docs/generate.mjs --check",
+    "security:scan": "node scripts/security/scan.mjs"
+  },
+  "dependencies": {
+    "@hello-pangea/dnd": "^18.0.1",
+    "@tiptap/extension-link": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "bidi-js": "^1.1.0",
+    "clsx": "^2.1.1",
+    "harfbuzzjs": "^1.6.4",
+    "linebreak": "^2.2.0",
+    "next": "^16.5.2",
+    "oidc-client-ts": "^3.5.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.2",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "minimatch": "11.0.13"
+  }
+}

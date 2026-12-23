@@ -1,0 +1,60 @@
+{
+  "pageCount": 2,
+  "pageSizes": [
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ]
+  ],
+  "title": "Running matter: first page header logo",
+  "language": "en",
+  "displayDocTitle": true,
+  "marked": true,
+  "pdfUaPart": "1",
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    }
+  ],
+  "links": [],
+  "fields": [],
+  "outlines": [
+    {
+      "title": "Running matter: first page header logo",
+      "depth": 0
+    }
+  ],
+  "artifactsPerPage": [
+    2,
+    2
+  ],
+  "pageText": [
+    "Running matter: first page header logo Plain language helps everyone. Short sentences, familiar words and one idea per paragraph make a document quicker to read and easier to translate, and they reduce the chance that an instruction is misunderstood. Page 1",
+    "Images need a text alternative that says what the image is for in this document. A decorative line or a repeated logo is not content, so it is marked as an artifact and skipped by assistive technology. Page 2"
+  ],
+  "imagesPerPage": [
+    1,
+    0
+  ],
+  "structOutline": [
+    "Document [lang=en]",
+    "  Figure [alt=\"First page logo\" Placement=Block BBox=yes]",
+    "  H1 \"Running matter: first page header logo\"",
+    "  P \"Plain language helps everyone. Short sentences, familiar words and one idea per \"",
+    "  P \"Images need a text alternative that says what the image is for in this document.\""
+  ]
+}

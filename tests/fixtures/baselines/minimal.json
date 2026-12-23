@@ -1,0 +1,57 @@
+{
+  "pageCount": 1,
+  "pageSizes": [
+    [
+      595,
+      842
+    ]
+  ],
+  "title": "Minimal fixture",
+  "language": "en",
+  "displayDocTitle": true,
+  "marked": true,
+  "pdfUaPart": "1",
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    }
+  ],
+  "links": [],
+  "fields": [],
+  "outlines": [
+    {
+      "title": "Minimal fixture",
+      "depth": 0
+    },
+    {
+      "title": "Getting started",
+      "depth": 1
+    }
+  ],
+  "artifactsPerPage": [
+    0
+  ],
+  "pageText": [
+    "Minimal fixture This short document has a title and one paragraph of text. Getting started Search for the word giraffe to test the preview search."
+  ],
+  "imagesPerPage": [
+    0
+  ],
+  "structOutline": [
+    "Document [lang=en]",
+    "  H1 \"Minimal fixture\"",
+    "  P \"This short document has a title and one paragraph of text.\"",
+    "  H2 \"Getting started\"",
+    "  P \"Search for the word giraffe to test the preview search.\""
+  ]
+}

@@ -1,0 +1,391 @@
+{
+  "pageCount": 5,
+  "pageSizes": [
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ]
+  ],
+  "title": "Kitchen sink fixture for Ada Lovelace",
+  "language": "en",
+  "displayDocTitle": true,
+  "marked": true,
+  "pdfUaPart": "1",
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Arial-ItalicMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Consolas",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Helvetica",
+      "subtype": "Type1",
+      "embedded": false,
+      "toUnicode": false
+    }
+  ],
+  "links": [
+    {
+      "page": 1,
+      "contents": "external link to example.com",
+      "inStructTree": true,
+      "uri": "https://example.com/accessibility"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Lists",
+      "inStructTree": true,
+      "dest": "explicit"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Tables",
+      "inStructTree": true,
+      "dest": "explicit"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Images",
+      "inStructTree": true,
+      "dest": "explicit"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Layout blocks",
+      "inStructTree": true,
+      "dest": "explicit"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Form",
+      "inStructTree": true,
+      "dest": "explicit"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Languages",
+      "inStructTree": true,
+      "dest": "explicit"
+    },
+    {
+      "page": 1,
+      "contents": "Go to Last section",
+      "inStructTree": true,
+      "dest": "explicit"
+    }
+  ],
+  "fields": [
+    {
+      "name": "field_8_r1_c3",
+      "type": "Btn",
+      "tooltip": "North, Approved",
+      "required": false,
+      "page": 2,
+      "inStructTree": true
+    },
+    {
+      "name": "field_8_r2_c3",
+      "type": "Btn",
+      "tooltip": "South, Approved",
+      "required": false,
+      "page": 2,
+      "inStructTree": true
+    },
+    {
+      "name": "field_8_r3_c2",
+      "type": "Tx",
+      "tooltip": "East, Revenue",
+      "required": false,
+      "page": 2,
+      "inStructTree": true
+    },
+    {
+      "name": "field_8_r3_c3",
+      "type": "Btn",
+      "tooltip": "East, Approved",
+      "required": false,
+      "page": 2,
+      "inStructTree": true
+    },
+    {
+      "name": "field_21",
+      "type": "Tx",
+      "tooltip": "Full name. As it appears on your ID.",
+      "required": true,
+      "page": 4,
+      "inStructTree": true
+    },
+    {
+      "name": "field_22",
+      "type": "Tx",
+      "tooltip": "Comments",
+      "required": false,
+      "page": 4,
+      "inStructTree": true
+    },
+    {
+      "name": "field_23",
+      "type": "Btn",
+      "tooltip": "I agree to the terms",
+      "required": true,
+      "page": 4,
+      "inStructTree": true
+    },
+    {
+      "name": "field_24",
+      "type": "Ch",
+      "tooltip": "Preferred contact. Choose one.",
+      "required": false,
+      "options": [
+        "Email",
+        "Phone",
+        "Post"
+      ],
+      "page": 4,
+      "inStructTree": true
+    },
+    {
+      "name": "field_25",
+      "type": "Sig",
+      "tooltip": "Signature",
+      "required": false,
+      "page": 4,
+      "inStructTree": true
+    }
+  ],
+  "outlines": [
+    {
+      "title": "Kitchen sink fixture for Ada Lovelace",
+      "depth": 0
+    },
+    {
+      "title": "Lists",
+      "depth": 1
+    },
+    {
+      "title": "Tables",
+      "depth": 1
+    },
+    {
+      "title": "Images",
+      "depth": 2
+    },
+    {
+      "title": "Layout blocks",
+      "depth": 1
+    },
+    {
+      "title": "Form",
+      "depth": 1
+    },
+    {
+      "title": "Languages",
+      "depth": 1
+    },
+    {
+      "title": "Last section",
+      "depth": 2
+    },
+    {
+      "title": "Fourth level heading",
+      "depth": 3
+    }
+  ],
+  "artifactsPerPage": [
+    6,
+    14,
+    5,
+    17,
+    5
+  ],
+  "pageText": [
+    "Kitchen sink fixture for Ada Lovelace Prepared for Ada Lovelace. This paragraph has bold, italic, underlined, struck, code, H2O, x2 and an external link to example.com. A second paragraph in the same block. After a line break. Contents Lists Tables Images Layout blocks Form Languages Last section Lists First bullet Nested bullet Deeper bullet Deepest bullet Back to the top 1. Step one a. Step one point a b. Step one point b 2. Step two a. Option alpha b. Option bravo c. Option charlie Tables Quarterly results by region Region Revenue Approved Fixture footer text Page 1 Fixture header text",
+    "Region Revenue Approved North 1,200 South 950 East West 2,400 Signed off Images Figure 1: PNG image, centred Figure 2: JPEG image, right Fixture footer text Page 2 Fixture header text",
+    "Figure 4: GIF image Fixture footer text Page 3 Fixture header text",
+    "Layout blocks Left column with bold text. Column list item Right column plain text that is long enough to wrap onto a second line in the column. Important Callouts are announced as notes. They can hold rich text. This paragraph is larger, centred, spaced and indented. Form Full name (required) As it appears on your ID. Comments I agree to the terms (required) Preferred contact Choose one. Signature Fixture footer text Page 4 Fixture header text",
+    "Languages Ce paragraphe est écrit en français. Primer elemento Segundo elemento Last section Fourth level heading The end of the kitchen sink document. Fixture footer text Page 5 Fixture header text"
+  ],
+  "imagesPerPage": [
+    1,
+    4,
+    2,
+    1,
+    1
+  ],
+  "structOutline": [
+    "Document [lang=en]",
+    "  H1 \"Kitchen sink fixture for Ada Lovelace\"",
+    "  P",
+    "    Code \"code\"",
+    "    Link [obj=Link] \"external link to example.com\"",
+    "  P \"A second paragraph in the same block. After a line break.\"",
+    "  P \"Contents\"",
+    "  TOC",
+    "    TOCI",
+    "      Link [obj=Link] \"Lists\"",
+    "    TOCI",
+    "      Link [obj=Link] \"Tables\"",
+    "      TOC",
+    "        TOCI",
+    "          Link [obj=Link] \"Images\"",
+    "    TOCI",
+    "      Link [obj=Link] \"Layout blocks\"",
+    "    TOCI",
+    "      Link [obj=Link] \"Form\"",
+    "    TOCI",
+    "      Link [obj=Link] \"Languages\"",
+    "      TOC",
+    "        TOCI",
+    "          Link [obj=Link] \"Last section\"",
+    "  H2 \"Lists\"",
+    "  L [ListNumbering=Disc]",
+    "    LI",
+    "      Lbl [actual=\"•\"]",
+    "      LBody",
+    "        L [ListNumbering=Circle]",
+    "          LI",
+    "            Lbl [actual=\"○\"]",
+    "            LBody",
+    "              L [ListNumbering=Square]",
+    "                LI",
+    "                  Lbl [actual=\"■\"]",
+    "                  LBody",
+    "                    L [ListNumbering=Disc]",
+    "                      LI",
+    "                        Lbl [actual=\"•\"]",
+    "                        LBody \"Deepest bullet\"",
+    "    LI",
+    "      Lbl [actual=\"•\"]",
+    "      LBody \"Back to the top\"",
+    "  L [ListNumbering=Decimal]",
+    "    LI",
+    "      Lbl [actual=\"1.\"] \"1.\"",
+    "      LBody",
+    "        L",
+    "          LI",
+    "            Lbl [actual=\"a.\"] \"a.\"",
+    "            LBody \"Step one point a\"",
+    "          LI",
+    "            Lbl [actual=\"b.\"] \"b.\"",
+    "            LBody \"Step one point b\"",
+    "    LI",
+    "      Lbl [actual=\"2.\"] \"2.\"",
+    "      LBody \"Step two\"",
+    "  L",
+    "    LI",
+    "      Lbl [actual=\"a.\"] \"a.\"",
+    "      LBody \"Option alpha\"",
+    "    LI",
+    "      Lbl [actual=\"b.\"] \"b.\"",
+    "      LBody \"Option bravo\"",
+    "    LI",
+    "      Lbl [actual=\"c.\"] \"c.\"",
+    "      LBody \"Option charlie\"",
+    "  H2 \"Tables\"",
+    "  Table",
+    "    Caption \"Quarterly results by region\"",
+    "    TR",
+    "      TH [Scope=Column] \"Region Region\"",
+    "      TH [Scope=Column] \"Revenue Revenue\"",
+    "      TH [Scope=Column] \"Approved Approved\"",
+    "    TR",
+    "      TD [Headers=yes] \"North\"",
+    "      TD [Headers=yes] \"1,200\"",
+    "      TD [Headers=yes]",
+    "        Form [alt=\"North, Approved\" Placement=Block BBox=yes obj=Widget]",
+    "    TR",
+    "      TD [Headers=yes] \"South\"",
+    "      TD [Headers=yes] \"950\"",
+    "      TD [Headers=yes]",
+    "        Form [alt=\"South, Approved\" Placement=Block BBox=yes obj=Widget]",
+    "    TR",
+    "      TD [Headers=yes] \"East\"",
+    "      TD [Headers=yes]",
+    "        Form [alt=\"East, Revenue\" Placement=Block BBox=yes obj=Widget]",
+    "      TD [Headers=yes]",
+    "        Form [alt=\"East, Approved\" Placement=Block BBox=yes obj=Widget]",
+    "    TR",
+    "      TD [Headers=yes] \"West\"",
+    "      TD [Headers=yes] \"2,400\"",
+    "      TD [Headers=yes] \"Signed off\"",
+    "  H3 \"Images\"",
+    "  Figure [alt=\"Blue rectangle with a yellow circle\" Placement=Block BBox=yes]",
+    "  P \"Figure 1: PNG image, centred\"",
+    "  Figure [alt=\"Purple rectangle with a mint circle\" Placement=Block BBox=yes]",
+    "  P \"Figure 2: JPEG image, right\"",
+    "  Figure [alt=\"Navy square with an orange circle\" Placement=Block BBox=yes]",
+    "  Figure [alt=\"Small red and blue GIF\" Placement=Block BBox=yes]",
+    "  P \"Figure 4: GIF image\"",
+    "  H2 \"Layout blocks\"",
+    "  P \"Left column with bold text.\"",
+    "  L [ListNumbering=Disc]",
+    "    LI",
+    "      Lbl [actual=\"•\"]",
+    "      LBody \"Column list item\"",
+    "  P \"Right column plain text that is long enough to wrap onto a second line in the co\"",
+    "  P \"Important\"",
+    "  P \"Callouts are announced as notes. They can hold rich text .\"",
+    "  P \"This paragraph is larger, centred, spaced and indented.\"",
+    "  H2 \"Form\"",
+    "  P \"Full name (required)\"",
+    "  P \"As it appears on your ID.\"",
+    "  Form [alt=\"Full name. As it appears on your ID.\" Placement=Block BBox=yes obj=Widget]",
+    "  P \"Comments\"",
+    "  Form [alt=\"Comments\" Placement=Block BBox=yes obj=Widget]",
+    "  P \"I agree to the terms (required)\"",
+    "  Form [alt=\"I agree to the terms\" Placement=Block BBox=yes obj=Widget]",
+    "  P \"Preferred contact\"",
+    "  P \"Choose one.\"",
+    "  Form [alt=\"Preferred contact. Choose one.\" Placement=Block BBox=yes obj=Widget]",
+    "  P \"Signature\"",
+    "  Form [alt=\"Signature\" Placement=Block BBox=yes obj=Widget]",
+    "  H2 \"Languages\"",
+    "  P [lang=fr] \"Ce paragraphe est écrit en français.\"",
+    "  L [lang=es-MX ListNumbering=Disc]",
+    "    LI",
+    "      Lbl [actual=\"•\"]",
+    "      LBody \"Primer elemento\"",
+    "    LI",
+    "      Lbl [actual=\"•\"]",
+    "      LBody \"Segundo elemento\"",
+    "  H3 \"Last section\"",
+    "  H4 \"Fourth level heading\"",
+    "  P \"The end of the kitchen sink document.\""
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "$comment": "Decisions on security scan findings, keyed by the finding key in results.json. status: accepted, false-positive, mitigated or fixed clear a finding; planned records an intended fix and leaves it open (a planned high or critical finding still blocks). Change this file only in a reviewed pull request. Rendered in docs/reports/security-report.md.",
+  "findings": {
+    "zap:app:10055-5": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Next.js inlines hydration data in pre-rendered pages, and the theme script must run before first paint; nonces would force every page to render per request. Mitigated by allowing no third-party script origin, no raw HTML sinks (no dangerouslySetInnerHTML, innerHTML, eval or new Function), and sanitizeRichHtml on all rich text. Revisit when Next.js SRI is stable. See the CSP table in docs/compliance/soc2.md."
+    },
+    "zap:app:10055-6": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "React style attributes and pdf.js page layout need inline styles. Styles are set through React style objects, never raw CSS strings from user input, and script injection stays blocked by script-src."
+    },
+    "zap:app:10106": {
+      "status": "mitigated",
+      "decided": "2026-12-22",
+      "reason": "The scan targets a local http server. Production must be served over HTTPS (installation and administration guide, section 4), and the app sends HSTS for two years with includeSubDomains."
+    },
+    "zap:app:90004-2": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Cross-Origin-Embedder-Policy enables cross-origin isolation (SharedArrayBuffer, precise timers), which the app does not use. The app loads no cross-origin resources and already sends Cross-Origin-Opener-Policy: same-origin. require-corp would risk breaking blob: workers and the PDF viewer for no gain."
+    },
+    "zap:app:90004-1": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: next.config.ts sends Cross-Origin-Resource-Policy: same-origin, checked in tests/e2e/security.spec.ts. Confirmed gone in the rescan."
+    },
+    "zap:api:90004-1": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: server/src/app.ts sends Cross-Origin-Resource-Policy: same-origin on every reply, checked in server/test/api.test.ts; the synced e2e tests show the app's CORS calls still work. Confirmed gone in the rescan."
+    },
+    "zap:app:10096": {
+      "status": "false-positive",
+      "decided": "2026-12-22",
+      "reason": "Numeric constants inside the bundled pdf.js worker (pdf.worker.min.mjs), not timestamps from the server."
+    },
+    "zap:app:120000-1": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "The only value in localStorage on these pages is the theme preference (a11y-studio-theme: light or dark), disclosed in the Privacy Policy. Keeping work on the device is the app's design."
+    },
+    "zap:app:10049-1": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Informational. robots.txt and sitemap.xml are not stored by caches; neither holds sensitive data."
+    },
+    "zap:app:10049-2": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Informational. The favicon must be revalidated; it holds no sensitive data."
+    },
+    "zap:app:10049-3": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Informational and intended. Content-hashed assets under /_next/static are immutable for a year, and pre-rendered pages are cacheable; none holds user data, which never reaches the server."
+    },
+    "zap:app:10104": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Informational. ZAP recorded the replies to varied User-Agent headers. The app has no access control that depends on the user agent, so there is nothing to bypass."
+    },
+    "zap:api:100000-1": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Expected. ZAP sends placeholder ids and malformed input; the API answers 400 (validation) and 404 (unknown id), with no 5xx replies and no error details disclosed."
+    },
+    "zap:api:10049-1": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Informational and intended. Every API reply carries Cache-Control: no-store so that no cache keeps users' records."
+    },
+    "zap:api:10112": {
+      "status": "accepted",
+      "decided": "2026-12-22",
+      "reason": "Informational. ZAP took the userId in GET /v1/me for a session identifier. It is the token's subject, not a secret; sessions are bearer tokens, never cookies."
+    },
+    "semgrep:github-actions-mutable-action-tag:.github/workflows/ci.yml:c2eff3955427": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: every action in ci.yml is pinned to a commit SHA with a version comment. Semgrep reports no matches."
+    },
+    "semgrep:github-actions-mutable-action-tag:.github/workflows/ci.yml:65ff2df2be4c": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: every action in ci.yml is pinned to a commit SHA with a version comment. Semgrep reports no matches."
+    },
+    "semgrep:github-actions-mutable-action-tag:.github/workflows/ci.yml:8309a592d21c": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: every action in ci.yml is pinned to a commit SHA with a version comment. Semgrep reports no matches."
+    },
+    "semgrep:dependabot-missing-cooldown:.github/dependabot.yml:2fbb83bf830b": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: each entry in .github/dependabot.yml has cooldown: default-days: 7. Semgrep reports no matches."
+    },
+    "semgrep:dependabot-missing-cooldown:.github/dependabot.yml:a1f6a9a7fba5": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: each entry in .github/dependabot.yml has cooldown: default-days: 7. Semgrep reports no matches."
+    },
+    "semgrep:dependabot-missing-cooldown:.github/dependabot.yml:ee567ef969f3": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: each entry in .github/dependabot.yml has cooldown: default-days: 7. Semgrep reports no matches."
+    },
+    "npm-audit:app:semver:1253088": {
+      "status": "fixed",
+      "decided": "2026-12-23",
+      "reason": "Fixed: npm audit fix updated semver under next > sharp to 7.8.6 (lockfile only). npm audit reports 0 vulnerabilities."
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "pageCount": 2,
+  "pageSizes": [
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ]
+  ],
+  "title": "Running matter: centred header logo",
+  "language": "en",
+  "displayDocTitle": true,
+  "marked": true,
+  "pdfUaPart": "1",
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    }
+  ],
+  "links": [],
+  "fields": [],
+  "outlines": [
+    {
+      "title": "Running matter: centred header logo",
+      "depth": 0
+    }
+  ],
+  "artifactsPerPage": [
+    2,
+    2
+  ],
+  "pageText": [
+    "Running matter: centred header logo Accessible documents start with a clear structure. Headings describe the sections that follow them, lists group related points, and tables keep their column headings so each value can be understood on its own. Header next to a centred logo",
+    "Readers who use screen readers move through a document by heading, by list and by table. When the tags in the PDF match what is on the page, those shortcuts work and the reading order is the order a sighted reader would follow. Header next to a centred logo"
+  ],
+  "imagesPerPage": [
+    1,
+    1
+  ],
+  "structOutline": [
+    "Document [lang=en]",
+    "  H1 \"Running matter: centred header logo\"",
+    "  P \"Accessible documents start with a clear structure. Headings describe the section\"",
+    "  P \"Readers who use screen readers move through a document by heading, by list and b\""
+  ]
+}

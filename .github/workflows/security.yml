@@ -1,0 +1,136 @@
+# Security testing: SAST, secret scanning, dependency audit and DAST (OWASP
+# ZAP). Evidence for docs/reports/security-report.md and SOC 2 CC7.1
+# (docs/compliance/soc2.md, APP-23). The same script runs here and on a
+# developer's machine: scripts/security/scan.mjs.
+#
+# Only when someone starts it, to save GitHub Actions minutes: the Actions tab,
+# or `gh workflow run security.yml --ref <branch>`. It runs SAST and the full
+# active ZAP scans; an untriaged high or critical finding fails it. Started on
+# main, it also opens (or updates) a pull request with the new results and every
+# regenerated document. Turn on Settings > Actions > General > "Allow GitHub
+# Actions to create and approve pull requests" for that job.
+#
+# The jobs still handle pull_request, push and schedule, so adding those
+# triggers below is all it takes to run it automatically again.
+#
+# Actions are pinned to commit SHAs; update them by hand.
+name: Security
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Code scanning (the Security tab) needs GitHub Advanced Security on a
+  # private repository, so results are kept as the codeql-sarif artifact and
+  # judged here: a result with a security severity of 7.0 or more (high or
+  # critical) fails the job. With code scanning available, set upload: always.
+  codeql:
+    name: CodeQL (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          upload: never
+          upload-database: false # also needs code scanning
+          output: codeql-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: codeql-sarif
+          path: codeql-results
+          retention-days: 90
+      - name: Fail on high or critical results
+        run: node scripts/security/codeql-gate.mjs codeql-results
+
+  scan:
+    name: SAST, secrets, dependencies and ZAP (DAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Gitleaks scans the whole history
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Run the scans (fails on an untriaged high or critical finding)
+        run: node scripts/security/scan.mjs --gate ${{ github.event_name == 'pull_request' && '--quick' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: security-scan
+          path: |
+            .security-scan
+            docs/reports/security/results.json
+          include-hidden-files: true # .security-scan holds the raw reports
+          retention-days: 90
+
+  refresh-reports:
+    name: Open a pull request with the refreshed reports
+    needs: scan
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.scan.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: security-scan
+          path: scan-artifact
+      - name: Regenerate the reports
+        run: |
+          new=scan-artifact/docs/reports/security/results.json
+          if [ -f "$new" ]; then
+            record=true
+            if [ "$GITHUB_EVENT_NAME" = push ]; then record=$(node scripts/security/has-new-findings.mjs "$new"); fi
+            if [ "$record" = true ]; then cp "$new" docs/reports/security/results.json; fi
+          fi
+          node scripts/docs/generate.mjs
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet; then echo "Reports are already current."; exit 0; fi
+          branch=automation/refresh-reports
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "docs(reports): refresh generated reports and security scan results"
+          git push --force origin "$branch"
+          # gh pr list, not gh pr view: with the Actions token gh pr view fails
+          # on fields it can't read, which looked like "no PR yet".
+          open=$(gh pr list --head "$branch" --base main --state open --json number --jq length)
+          if [ "$open" != "0" ]; then echo "Updated the open pull request."; exit 0; fi
+          gh pr create --base main --head "$branch" \
+            --title "docs(reports): refresh generated reports and security scan results" \
+            --body "Automated by .github/workflows/security.yml after a scan of main. Review new findings in docs/reports/security-report.md and record a decision for each high or critical one in docs/reports/security/triage.json."

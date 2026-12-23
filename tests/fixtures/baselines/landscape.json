@@ -1,0 +1,80 @@
+{
+  "pageCount": 1,
+  "pageSizes": [
+    [
+      842,
+      595
+    ]
+  ],
+  "title": "Landscape layout fixture",
+  "language": "en-US",
+  "displayDocTitle": true,
+  "marked": true,
+  "pdfUaPart": "1",
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    }
+  ],
+  "links": [
+    {
+      "page": 1,
+      "contents": "mail link",
+      "inStructTree": true,
+      "uri": "mailto:help@example.com"
+    }
+  ],
+  "fields": [],
+  "outlines": [
+    {
+      "title": "Landscape layout fixture",
+      "depth": 0
+    },
+    {
+      "title": "Styled heading",
+      "depth": 1
+    }
+  ],
+  "artifactsPerPage": [
+    1
+  ],
+  "pageText": [
+    "Landscape layout fixture Left aligned paragraph with default spacing. Right aligned paragraph. Small text paragraph. Styled heading Column one. Column two has more words in it than column one does. Column three with a mail link. 1. Indented one 2. Indented two Accessible documents start with a clear structure. Headings describe the sections that follow them, lists group related points, and tables keep their column headings so each value can be understood on its own. Readers who use screen readers move through a document by heading, by list and by table. When the tags in the PDF match what is on the page, those shortcuts work and the reading order is the order a sighted reader would follow. Plain language helps everyone. Short sentences, familiar words and one idea per paragraph make a document quicker to read and easier to translate, and they reduce the chance that an instruction is misunderstood. Landscape header"
+  ],
+  "imagesPerPage": [
+    1
+  ],
+  "structOutline": [
+    "Document [lang=en-US]",
+    "  Figure [alt=\"Landscape fixture logo\" Placement=Block BBox=yes]",
+    "  H1 \"Landscape layout fixture\"",
+    "  P \"Left aligned paragraph with default spacing.\"",
+    "  P \"Right aligned paragraph.\"",
+    "  P \"Small text paragraph.\"",
+    "  H2 \"Styled heading\"",
+    "  P \"Column one.\"",
+    "  P \"Column two has more words in it than column one does.\"",
+    "  P",
+    "    Link [obj=Link] \"mail link\"",
+    "  L [ListNumbering=Decimal]",
+    "    LI",
+    "      Lbl [actual=\"1.\"] \"1.\"",
+    "      LBody \"Indented one\"",
+    "    LI",
+    "      Lbl [actual=\"2.\"] \"2.\"",
+    "      LBody \"Indented two\"",
+    "  P \"Accessible documents start with a clear structure. Headings describe the section\"",
+    "  P \"Readers who use screen readers move through a document by heading, by list and b\"",
+    "  P \"Plain language helps everyone. Short sentences, familiar words and one idea per \""
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "pageCount": 2,
+  "pageSizes": [
+    [
+      595,
+      842
+    ],
+    [
+      595,
+      842
+    ]
+  ],
+  "title": "Running matter: footer logo on every page",
+  "language": "en",
+  "displayDocTitle": true,
+  "marked": true,
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    }
+  ],
+  "links": [],
+  "fields": [],
+  "outlines": [
+    {
+      "title": "Running matter: footer logo on every page",
+      "depth": 0
+    }
+  ],
+  "artifactsPerPage": [
+    0,
+    0
+  ],
+  "pageText": [
+    "Running matter: footer logo on every page Forms should label every field, say which fields are required, and keep the tab order the same as the visual order. A helper text under the label explains what format an answer should use. Footer beside the logoPage 1",
+    "Accessible documents start with a clear structure. Headings describe the sections that follow them, lists group related points, and tables keep their column headings so each value can be understood on its own. Footer beside the logoPage 2"
+  ],
+  "imagesPerPage": [
+    1,
+    1
+  ],
+  "structOutline": [
+    "Document [lang=en]",
+    "  NonStruct",
+    "    Art",
+    "      H1",
+    "        NonStruct \"Running matter: footer logo on every page\"",
+    "      P",
+    "        NonStruct \"Forms should label every field, say which fields are required, and keep the tab \"",
+    "      P",
+    "        NonStruct \"Accessible documents start with a clear structure. Headings describe the section\""
+  ]
+}

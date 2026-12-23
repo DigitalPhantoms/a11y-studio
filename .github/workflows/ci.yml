@@ -1,0 +1,112 @@
+# Change-management and vulnerability-management evidence for SOC 2
+# (CC7.1, CC8.1). See docs/compliance/soc2.md. Actions are pinned to commit
+# SHAs; update them by hand.
+name: CI
+
+# Only when someone starts it, to save GitHub Actions minutes: the Actions tab,
+# or `gh workflow run ci.yml --ref <branch>`. Run the same checks locally before
+# merging (CONTRIBUTING.md). To run it on every change again, add
+# `pull_request:` and `push: { branches: [main] }` below.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, unit tests, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Dependency audit (fails on high or critical)
+        run: npm audit --audit-level=high
+      - name: Dependency audit, reference API (fails on high or critical)
+        run: npm audit --audit-level=high
+        working-directory: server
+      - run: npm run lint
+      # The generated sections of the reports (docs/reports, README.md) must
+      # match the code. Dependabot can't regenerate them; the Security
+      # workflow's refresh-reports job does after merge.
+      - name: Reports are up to date (npm run docs:update)
+        if: github.actor != 'dependabot[bot]'
+        run: npm run docs:check
+      - run: npm run typecheck
+      - run: npm run typecheck
+        working-directory: server
+      # Includes server/test (the reference API's contract and HTTP tests).
+      - run: npm run test:unit
+
+  # One job per browser engine: Chromium (Chrome, Edge), Firefox and WebKit
+  # (Safari). Evidence for docs/compliance/accessibility-conformance.md.
+  e2e:
+    name: End-to-end tests (production build, ${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }}
+        env:
+          CI: "true"
+          E2E_PROD: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: playwright-report
+          retention-days: 14
+
+  # A build that syncs to the reference API, with development sign-in. Covers
+  # APP-15 to APP-18 in docs/compliance/soc2.md.
+  e2e-sync:
+    name: End-to-end tests (synced build, chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:sync
+        env:
+          CI: "true"
+          E2E_PROD: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-sync
+          path: test-results/sync
+          retention-days: 14

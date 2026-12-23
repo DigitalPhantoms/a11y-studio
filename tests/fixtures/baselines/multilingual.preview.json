@@ -1,0 +1,152 @@
+{
+  "pageCount": 1,
+  "pageSizes": [
+    [
+      595,
+      842
+    ]
+  ],
+  "title": "Multilingual fixture",
+  "language": "en",
+  "displayDocTitle": true,
+  "marked": true,
+  "hasStructTree": true,
+  "fonts": [
+    {
+      "name": "Arial-BoldMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "ArialMT",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "MicrosoftYaHei",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Type3",
+      "subtype": "Type3",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "MalgunGothic",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "NirmalaUI",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    },
+    {
+      "name": "Tahoma",
+      "subtype": "Type0",
+      "embedded": true,
+      "toUnicode": true
+    }
+  ],
+  "links": [],
+  "fields": [],
+  "outlines": [
+    {
+      "title": "Multilingual fixture",
+      "depth": 0
+    }
+  ],
+  "artifactsPerPage": [
+    0
+  ],
+  "pageText": [
+    "Multilingual fixture Each paragraph below is marked with its own language. رﺎﺑﺗﺧﻼﻟ ﺔﯾﺑرﻌﻟا ﺔﻐﻠﻟﺎﺑ ﺔﺑوﺗﻛﻣ رةﻘﻓ ذهھ م.ﻟﺎﻌﻟﺎﺑ ﺎﺑﺣرﻣ. שלום עולם. זוהי פסקה בעברית לבדיקה. 你好，世界。这是一段用于测试的中文文字。 こんにちは世界。これはテスト⽤の⽇本語の段落です。 안녕하세요 세계. 이것은 테스트를 위한 한국어 문단입니다. Привет, мир. Это абзац на русском языке для проверки. Γειά σου κόσμε. Αυτή είναι μια παράγραφος στα ελληνικά. नम\u0000े दुिनया। यह परीक्ष ण के िलए िहंदी म\u0000 एक अनु\u0000ेद है। สวัสดีชาวโลก นี\u0000คือย่อหน้าภาษาไทยสําหรับการทดสอบ English text with an Arabic phrase مﻛﺑ ﺎﺑﺣرﻣ and a Hebrew phrase שלום inside it."
+  ],
+  "imagesPerPage": [
+    0
+  ],
+  "structOutline": [
+    "Document [lang=en]",
+    "  NonStruct",
+    "    Art",
+    "      H1",
+    "        NonStruct \"Multilingual fixture\"",
+    "      P",
+    "        NonStruct \"Each paragraph below is marked with its own language.\"",
+    "      P [lang=ar]",
+    "        NonStruct \"رﺎﺑﺗﺧﻼﻟ ﺔﯾﺑرﻌﻟا ﺔﻐﻠﻟﺎﺑ ﺔﺑوﺗﻛﻣ رةﻘﻓ ذهھ م.ﻟﺎﻌﻟﺎﺑ ﺎﺑﺣرﻣ.\"",
+    "      P [lang=he]",
+    "        NonStruct \"שלום עולם. זוהי פסקה בעברית לבדיקה.\"",
+    "      P [lang=zh]",
+    "        NonStruct \"你好，世界。这是一段用于测试的中文文字。\"",
+    "      P [lang=ja]",
+    "        NonStruct \"こんにちは世界。これはテスト⽤の⽇本語の段落です。\"",
+    "      P [lang=ko]",
+    "        NonStruct \"안녕하세요 세계. 이것은 테스트를 위한 한국어 문단입니다.\"",
+    "      P [lang=ru]",
+    "        NonStruct \"Привет, мир. Это абзац на русском языке для проверки.\"",
+    "      P [lang=el]",
+    "        NonStruct \"Γειά σου κόσμε. Αυτή είναι μια παράγραφος στα ελληνικά.\"",
+    "      P [lang=hi]",
+    "        NonStruct \"नम\u0000े दुिनया। यह परीक्ष ण के िलए िहंदी म\u0000 एक अनु\u0000ेद है।\"",
+    "      P [lang=th]",
+    "        NonStruct \"สวัสดีชาวโลก นี\u0000คือย่อหน้าภาษาไทยสําหรับการทดสอบ\"",
+    "      P",
+    "        NonStruct \"English text with an Arabic phrase مﻛﺑ ﺎﺑﺣرﻣ and a Hebrew phrase שלום inside it.\""
+  ]
+}

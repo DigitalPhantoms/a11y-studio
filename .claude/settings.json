@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -v \"^\\\\s*$\")",
+      "Bash(npm uninstall *)",
+      "Bash(timeout 590 npm run build)",
+      "Bash(E2E_PROD=1 timeout 590 npx playwright test --workers=3)",
+      "Bash(npx --no-install next internal agent-feedback-instructions)"
+    ]
+  }
+}
