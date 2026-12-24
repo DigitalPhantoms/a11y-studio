@@ -221,5 +221,45 @@ test("an admin organizes people, a member shares a template, and the recipient c
   await expect(admin.getByRole("button", { name: /^Details for alice/ })).toHaveCount(0);
   await expectAccessible(admin);
 
+  // The label sits right beside its checkbox.
+  const include = admin.getByLabel(/Include members of the units inside it/);
+  const gap = await include.evaluate((box) => {
+    const text = document.createRange();
+    text.selectNodeContents(box.parentElement!.lastChild!);
+    return text.getBoundingClientRect().left - box.getBoundingClientRect().right;
+  });
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThan(16);
+
+  // Search isn't only for org admins: bob, made a Division Admin, finds someone in a team inside his division.
+  await admin.getByRole("navigation", { name: "Units" }).getByRole("link", { name: /Platform/ }).click();
+  await admin.getByRole("tab", { name: "Add people" }).click();
+  await admin.getByLabel("Email address").fill("bob@example.com");
+  await admin.getByRole("region", { name: "Add someone by email" }).getByLabel("Role").selectOption("admin");
+  await admin.getByRole("button", { name: "Add by email" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "bob was added to Platform" })).toBeVisible();
+  await admin.getByRole("navigation", { name: "Units" }).getByRole("link", { name: /Web/ }).click();
+  await admin.getByRole("tab", { name: "Add people" }).click();
+  await admin.getByLabel("Email address").fill("alice@example.com");
+  await admin.getByRole("button", { name: "Add by email" }).click();
+  await expect(admin.getByRole("status").filter({ hasText: "alice was added to Web" })).toBeVisible();
+
+  await bob.goto("/admin");
+  await bob.getByRole("navigation", { name: "Units" }).getByRole("link", { name: /Platform/ }).click();
+  await bob.getByRole("tab", { name: "Members" }).click();
+  const platform = bob.getByRole("table", { name: "Members of Platform" });
+  await expect(platform.getByRole("rowheader")).toHaveText([/bob/]);
+  await bob.getByRole("searchbox", { name: "Search members" }).fill("alice");
+  await expect(platform.getByRole("rowheader")).toHaveText([/alice/]);
+  await expect(platform.getByRole("row", { name: /alice/ })).toContainText("Web");
+  await expectAccessible(bob);
+
+  // A unit with nobody in it directly still has the search.
+  await admin.getByRole("navigation", { name: "Units" }).getByRole("link", { name: /Engineering/ }).click();
+  await admin.getByRole("tab", { name: "Members" }).click();
+  await expect(admin.getByText("No members yet.")).toBeVisible();
+  await admin.getByRole("searchbox", { name: "Search members" }).fill("alice");
+  await expect(admin.getByRole("table", { name: "Members of Engineering" }).getByRole("rowheader")).toHaveText([/alice/]);
+
   await Promise.all([adminContext.close(), aliceContext.close(), bobContext.close()]);
 });

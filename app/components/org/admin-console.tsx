@@ -499,7 +499,10 @@ function MembersSection({
   const [chosen, setChosen] = useState<OrgMember | null>(null);
   const [query, setQuery] = useState("");
   const searchId = useId();
-  const members = useLoad(`members:${unit.id}:${subtree}`, async () => (await getOrgClient()).members(unit.id, subtree));
+  const searching = query.trim() !== "";
+  // A search looks in the units inside too, so an admin at any level finds someone without knowing their team.
+  const inside = hasChildren && (subtree || searching);
+  const members = useLoad(`members:${unit.id}:${inside}`, async () => (await getOrgClient()).members(unit.id, inside));
   const toggleId = useId();
   const detailsButtons = useRef(new Map<string, HTMLButtonElement>());
   const returnTo = useRef<string | null>(null);
@@ -529,7 +532,6 @@ function MembersSection({
 
   const everyone = members.data ?? [];
   const found = everyone.filter((member) => matchesQuery(query, [member.name ?? "", member.email ?? "", member.name || member.email ? "" : member.userId]));
-  const searching = query.trim() !== "";
 
   return (
     <Section
@@ -548,48 +550,43 @@ function MembersSection({
           review access.
         </p>
       )}
+      <form className="library-search" role="search" aria-label="Search members" onSubmit={(event) => event.preventDefault()}>
+        <div className="library-search-field">
+          <label className="field-label" htmlFor={searchId}>
+            Search members
+          </label>
+          <input
+            id={searchId}
+            className="text-input"
+            type="search"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-describedby={`${searchId}-hint`}
+          />
+          <p className="field-hint" id={`${searchId}-hint`}>
+            Type part of a name or email address.{hasChildren && ` Searches ${unit.name} and every unit inside it.`}
+          </p>
+        </div>
+        <div className="library-search-summary">
+          <p className="library-search-status" role="status">
+            {searching && !members.loading ? `Showing ${found.length} of ${everyone.length}.` : ""}
+          </p>
+        </div>
+      </form>
       {hasChildren && (
-        <label className="checkbox-row admin-section-actions" htmlFor={toggleId}>
-          <input id={toggleId} type="checkbox" checked={subtree} onChange={(event) => setSubtree(event.target.checked)} /> Include
-          members of the units inside it
+        <label className="checkbox-row" htmlFor={toggleId}>
+          <input id={toggleId} type="checkbox" checked={subtree} onChange={(event) => setSubtree(event.target.checked)} />
+          Include members of the units inside it
         </label>
-      )}
-      {everyone.length > 0 && (
-        <form className="library-search" role="search" aria-label="Search members" onSubmit={(event) => event.preventDefault()}>
-          <div className="library-search-field">
-            <label className="field-label" htmlFor={searchId}>
-              Search members
-            </label>
-            <input
-              id={searchId}
-              className="text-input"
-              type="search"
-              autoComplete="off"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              aria-describedby={`${searchId}-hint`}
-            />
-            <p className="field-hint" id={`${searchId}-hint`}>
-              Type part of a name or email address.
-            </p>
-          </div>
-          <div className="library-search-summary">
-            <p className="library-search-status" role="status">
-              {searching ? `Showing ${found.length} of ${everyone.length}.` : ""}
-            </p>
-          </div>
-        </form>
       )}
       {members.error && <p className="settings-status" data-problem>{members.error}</p>}
       {!members.data ? (
         <p>Loading…</p>
+      ) : searching && found.length === 0 ? (
+        <p>{members.loading ? "Searching…" : "No members match your search."}</p>
       ) : members.data.length === 0 ? (
         <p>No members yet. Choose Add people to bring someone in.</p>
-      ) : found.length === 0 ? (
-        <p>
-          No members match your search.
-          {hasChildren && !subtree && " To search the units inside this one too, choose “Include members of the units inside it.”"}
-        </p>
       ) : (
         <div className="admin-table-wrap">
           <table className="shortcut-table admin-table">
@@ -597,7 +594,7 @@ function MembersSection({
             <thead>
               <tr>
                 <th scope="col">Name</th>
-                {subtree && <th scope="col">Unit</th>}
+                {inside && <th scope="col">Unit</th>}
                 <th scope="col">Role</th>
                 <th scope="col">Last active</th>
                 <th scope="col">Storage</th>
@@ -613,7 +610,7 @@ function MembersSection({
                   <MemberRow
                     key={key}
                     member={member}
-                    showUnit={subtree}
+                    showUnit={inside}
                     memberUnit={units.find((item) => item.id === member.unitId)}
                     ownUnit={member.unitId === unit.id}
                     announce={announce}
