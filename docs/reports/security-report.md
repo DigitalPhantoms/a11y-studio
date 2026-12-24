@@ -155,7 +155,7 @@ These are verified on every change by tests, independent of the scans:
 | No user content leaves the browser in local mode | `tests/e2e/privacy.spec.ts` |
 | Rich-text sanitizing (tags, attributes, link schemes, `lang`) | `tests/unit/rich-text-sanitize.test.ts`, `tests/unit/phrase-language.test.ts` |
 | API token checks, per-user isolation, CORS, size limits, image checks | `server/test/api.test.ts`, `server/test/repositories.test.ts` |
-| Organization permissions, invitations, sharing, limits | `server/test/org-policy.test.ts`, `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts` |
+| Organization permissions, invitations, sharing, limits | `server/test/org-policy.test.ts`, `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts`, `tests/e2e-sync/org-levels.spec.ts` |
 | Synced build CSP, sign-out, account isolation | `tests/e2e-sync/sync.spec.ts` |
 
 The full control list, mapped to SOC 2 criteria, is in [`docs/compliance/soc2.md`](../compliance/soc2.md); the current headers and CSP are in the [architecture report](architecture.md#security-headers-and-csp-generated).

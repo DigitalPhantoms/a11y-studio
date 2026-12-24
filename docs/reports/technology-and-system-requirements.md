@@ -131,6 +131,9 @@ Every environment variable the code reads, and whether one of the guides documen
 | `E2E_PORT` | Tests | `playwright.config.ts` | yes |
 | `E2E_PROD` | Tests | `playwright.config.ts`, `playwright.sync.config.ts` | yes |
 | `E2E_SYNC_API_PORT` | Tests | `playwright.sync.config.ts` | yes |
+| `E2E_SYNC_DATABASE_URL` | Tests | `playwright.sync.config.ts` | yes |
+| `E2E_SYNC_INVITE_API_PORT` | Tests | `playwright.sync.config.ts` | **no** |
+| `E2E_SYNC_INVITE_DATABASE_URL` | Tests | `playwright.sync.config.ts` | yes |
 | `E2E_SYNC_PORT` | Tests | `playwright.sync.config.ts` | yes |
 | `HOST` | API (runtime) | `server/src/config.ts` | yes |
 | `NEXT_DIST_DIR` | App (build time) | `next.config.ts` | yes |

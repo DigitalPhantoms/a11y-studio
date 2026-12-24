@@ -2,24 +2,58 @@
  * Organizations and sharing over HTTP (A11Y_ORG=on): joining, units, roles,
  * invitations, limits, sharing, and the activity log. Development sign-in
  * (`dev:<name>`, verified email <name>@example.com) stands in for a provider.
+ *
+ * Runs on SQLite, or on PostgreSQL when TEST_DATABASE_URL points at a
+ * throwaway database: each test then gets its own schema, removed afterwards.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, type AppOptions } from "../src/app.ts";
 import { createDevVerifier } from "../src/auth.ts";
 import { readServerConfig } from "../src/config.ts";
-import { createSqlOrgRepository, createSqliteOrgDriver } from "../src/org/sql.ts";
+import { createPostgresOrgDriver, createSqlOrgRepository, createSqliteOrgDriver } from "../src/org/sql.ts";
 import { createMemoryBlobs, createMemoryRecords } from "../src/repos/memory.ts";
+import { openPostgres } from "../src/repos/postgres.ts";
 
 const APP_ORIGIN = "https://studio.example.test";
 const servers: Server[] = [];
+const cleanups: (() => Promise<unknown>)[] = [];
+
+/** A connection to a new, empty schema in the PostgreSQL test database. */
+async function newSchema(base: string) {
+  const name = `org_test_${randomUUID().replaceAll("-", "")}`;
+  const asAdmin = async (sql: string) => {
+    const admin = await createPostgresOrgDriver(base);
+    await admin.exec(sql);
+    await admin.close();
+  };
+  await asAdmin(`CREATE SCHEMA ${name}`);
+  cleanups.push(() => asAdmin(`DROP SCHEMA ${name} CASCADE`));
+  const url = new URL(base);
+  url.searchParams.set("options", `-c search_path=${name}`);
+  return url.toString();
+}
+
+async function openOrg() {
+  const base = process.env.TEST_DATABASE_URL;
+  const org = await createSqlOrgRepository(base ? await createPostgresOrgDriver(await newSchema(base)) : await createSqliteOrgDriver(":memory:"));
+  cleanups.push(() => org.close());
+  return org;
+}
+
+async function openRecords() {
+  const base = process.env.TEST_DATABASE_URL;
+  if (!base) return { records: createMemoryRecords(), blobs: createMemoryBlobs() };
+  const stores = await openPostgres(await newSchema(base));
+  cleanups.push(() => stores.records.close());
+  return stores;
+}
 
 async function start(extra: Partial<AppOptions> = {}) {
   const handle = createApp({
-    records: createMemoryRecords(),
-    blobs: createMemoryBlobs(),
+    ...(await openRecords()),
     verifier: createDevVerifier(),
     allowedOrigins: [APP_ORIGIN],
     log: () => undefined,
@@ -50,20 +84,25 @@ async function start(extra: Partial<AppOptions> = {}) {
   return { base, call };
 }
 
-afterAll(async () => {
-  await Promise.all(servers.map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
-});
+/** Runs after every group, so PostgreSQL never runs out of connections. */
+async function cleanUp() {
+  await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve) => server.close(() => resolve()))));
+  // Newest first, so each connection closes before its schema is dropped.
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+}
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==", "base64");
 const PNG_HASH = `sha256-${createHash("sha256").update(PNG).digest("hex")}`;
 
 describe("organizations", () => {
+  afterAll(cleanUp);
+
   let api: Awaited<ReturnType<typeof start>>;
   let rootId: string;
   const ids: Record<string, string> = {};
 
   beforeAll(async () => {
-    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const org = await openOrg();
     api = await start({
       org,
       orgSettings: { enabled: true, name: "Example Org", admins: ["dev:root"], adminGroups: [], join: "invite", joinDomains: [] },
@@ -281,14 +320,16 @@ describe("organizations", () => {
 });
 
 describe("who can make someone an admin", () => {
+  afterAll(cleanUp);
+
   const admins = { organization: "orgadmin", department: "deptadmin", division: "divadmin", team: "teamadmin" };
   const levels = ["organization", "department", "division", "team"] as const;
   const unitIds: Record<string, string> = {};
-  let org: Awaited<ReturnType<typeof createSqlOrgRepository>>;
+  let org: Awaited<ReturnType<typeof openOrg>>;
   let api: Awaited<ReturnType<typeof start>>;
 
   beforeAll(async () => {
-    org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    org = await openOrg();
     api = await start({
       org,
       orgSettings: { enabled: true, name: "Org", admins: ["dev:root"], adminGroups: [], join: "open", joinDomains: [] },
@@ -351,10 +392,12 @@ describe("who can make someone an admin", () => {
 });
 
 describe("sharing by an admin who comes from a sign-in group", () => {
+  afterAll(cleanUp);
+
   it("needs a unit first, and says so, instead of sharing something nobody sees", async () => {
     const dev = createDevVerifier();
     const api = await start({
-      org: await createSqlOrgRepository(await createSqliteOrgDriver(":memory:")),
+      org: await openOrg(),
       orgSettings: { enabled: true, name: "Org", admins: [], adminGroups: ["studio-admins"], join: "open", joinDomains: [] },
       verifier: {
         ...dev,
@@ -376,8 +419,10 @@ describe("sharing by an admin who comes from a sign-in group", () => {
 });
 
 describe("sharing by someone who leaves the organization", () => {
+  afterAll(cleanUp);
+
   it("stops at once, for the item and its images, even for people who kept its id", async () => {
-    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const org = await openOrg();
     const api = await start({
       org,
       orgSettings: { enabled: true, name: "Example Org", admins: ["dev:boss"], adminGroups: [], join: "invite", joinDomains: [] },
@@ -402,7 +447,7 @@ describe("sharing by someone who leaves the organization", () => {
   });
 
   it("keeps working for an admin named in the settings, who needs no unit", async () => {
-    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const org = await openOrg();
     const api = await start({
       org,
       orgSettings: { enabled: true, name: "Example Org", admins: ["boss@example.com"], adminGroups: [], join: "open", joinDomains: [] },
@@ -415,8 +460,10 @@ describe("sharing by someone who leaves the organization", () => {
 });
 
 describe("the activity log's separate lists", () => {
+  afterAll(cleanUp);
+
   async function setUp(extra: Partial<AppOptions> = {}) {
-    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const org = await openOrg();
     const logs: string[] = [];
     const api = await start({
       org,
@@ -536,15 +583,17 @@ describe("the activity log's separate lists", () => {
 });
 
 describe("joining without an invitation", () => {
+  afterAll(cleanUp);
+
   it("adds people at listed email domains, or anyone when sign-up is open", async () => {
     const domain = await start({
-      org: await createSqlOrgRepository(await createSqliteOrgDriver(":memory:")),
+      org: await openOrg(),
       orgSettings: { enabled: true, name: "Org", admins: ["dev:root"], adminGroups: [], join: "invite", joinDomains: ["example.com"] },
     });
     expect((await domain.call("zoe", "GET", "/v1/me")).json.org.member).toBe(true);
 
     const open = await start({
-      org: await createSqlOrgRepository(await createSqliteOrgDriver(":memory:")),
+      org: await openOrg(),
       orgSettings: { enabled: true, name: "Org", admins: [], adminGroups: [], join: "open", joinDomains: [] },
     });
     const me = await open.call("yuri", "GET", "/v1/me");
@@ -553,6 +602,8 @@ describe("joining without an invitation", () => {
 });
 
 describe("limits without organizations", () => {
+  afterAll(cleanUp);
+
   it("applies the server's default per-user limits", async () => {
     const api = await start({ limitDefaults: { maxBytes: 40, maxRecords: null } });
     expect((await api.call("ann", "PUT", "/v1/records/template/a", { data: { title: "short" }, baseVersion: null })).status).toBe(200);
@@ -564,6 +615,8 @@ describe("limits without organizations", () => {
 });
 
 describe("organization settings", () => {
+  afterAll(cleanUp);
+
   const base = { A11Y_ALLOWED_ORIGINS: APP_ORIGIN, A11Y_AUTH: "dev" };
   it("needs an admin when organizations are on, and reads sizes with units", () => {
     expect(() => readServerConfig({ ...base, A11Y_ORG: "on" })).toThrow(/A11Y_ORG_ADMINS/);
@@ -578,5 +631,139 @@ describe("organization settings", () => {
     expect(config.org).toMatchObject({ enabled: true, admins: ["admin@example.com", "auth0|123"], joinDomains: ["example.org"] });
     expect(config.limitDefaults).toEqual({ maxBytes: 500 * 1024 * 1024, maxRecords: 1000 });
     expect(() => readServerConfig({ ...base, A11Y_DEFAULT_MAX_BYTES: "lots" })).toThrow(/size/);
+  });
+});
+
+/**
+ * The whole life of a person at every level: added, sharing with their unit,
+ * and removed again. Each level has an author (who shares) and a reader.
+ */
+describe.each(["member", "publisher", "admin"] as const)("adding, sharing and removing a %s at every level", (role) => {
+  afterAll(cleanUp);
+
+  const levels = ["organization", "department", "division", "team"] as const;
+  type Level = (typeof levels)[number];
+  const unitIds = {} as Record<Level, string>;
+  const shareIds = {} as Record<Level, string>;
+  const author = (level: Level) => `${level}author`;
+  const reader = (level: Level) => `${level}reader`;
+  const data = (level: Level) => ({ title: `${level} plan`, image: `a11y-asset:${PNG_HASH}` });
+  let otherTeam: string;
+  let api: Awaited<ReturnType<typeof start>>;
+
+  const incoming = async (user: string) =>
+    (await api.call(user, "GET", "/v1/shares/incoming")).json.shares.map((share: { title: string }) => share.title).sort() as string[];
+  const memberIds = async (level: Level) =>
+    (await api.call("boss", "GET", `/v1/org/units/${unitIds[level]}/members`)).json.members.map((m: { userId: string }) => m.userId).sort() as string[];
+  const remove = (level: Level, user: string) => api.call("boss", "DELETE", `/v1/org/units/${unitIds[level]}/members/dev:${user}`);
+  /** What a reader at `level` sees: items shared with that unit and with those above it. */
+  const reaches = (level: Level, from: readonly Level[] = levels) =>
+    from.filter((shared) => levels.indexOf(shared) <= levels.indexOf(level)).map((shared) => data(shared).title).sort();
+
+  beforeAll(async () => {
+    api = await start({
+      org: await openOrg(),
+      orgSettings: { enabled: true, name: "Org", admins: ["dev:boss"], adminGroups: [], join: "invite", joinDomains: [] },
+    });
+    unitIds.organization = (await api.call("boss", "GET", "/v1/me")).json.org.rootId;
+    for (const [index, level] of levels.entries()) {
+      if (index > 0) unitIds[level] = (await api.call("boss", "POST", "/v1/org/units", { parentId: unitIds[levels[index - 1]], name: level })).json.id;
+    }
+    otherTeam = (await api.call("boss", "POST", "/v1/org/units", { parentId: unitIds.division, name: "other team" })).json.id;
+  });
+
+  it("adds people at every level, before or after they first sign in", async () => {
+    for (const level of levels) {
+      const members = `/v1/org/units/${unitIds[level]}`;
+      // The author is invited by email first, and is in as soon as they sign in.
+      expect((await api.call("boss", "POST", `${members}/invites`, { email: `${author(level)}@example.com`, role })).status, level).toBe(201);
+      expect((await api.call(author(level), "GET", "/v1/me")).json.org.units, level).toEqual([{ id: unitIds[level], name: level === "organization" ? "Org" : level, level, role }]);
+      // The reader signs in first, can't reach anything, and is then added.
+      expect((await api.call(reader(level), "GET", "/v1/records")).json.code, level).toBe("not_member");
+      expect((await api.call("boss", "PUT", `${members}/members/dev:${reader(level)}`, { role: "member" })).status, level).toBe(200);
+      expect((await api.call(reader(level), "GET", "/v1/records")).status, level).toBe(200);
+      expect(await memberIds(level), level).toEqual([`dev:${author(level)}`, `dev:${reader(level)}`]);
+    }
+    await api.call("outsider", "GET", "/v1/me");
+    await api.call("boss", "PUT", `/v1/org/units/${otherTeam}/members/dev:outsider`, { role: "member" });
+  });
+
+  it("shares a document at every level, with exactly the people in and below that unit", async () => {
+    for (const level of levels) {
+      const user = author(level);
+      expect((await api.call(user, "PUT", `/v1/assets/${PNG_HASH}`, new Uint8Array(PNG), { "Content-Type": "image/png" })).status, level).toBe(204);
+      expect((await api.call(user, "PUT", "/v1/records/document/plan", { data: data(level), baseVersion: null })).status, level).toBe(200);
+      const shared = await api.call(user, "POST", "/v1/shares", { kind: "document", recordId: "plan", target: { type: "unit", id: unitIds[level] } });
+      expect(shared.status, level).toBe(201);
+      shareIds[level] = shared.json.id;
+    }
+    for (const [own, level] of levels.entries()) {
+      expect(await incoming(reader(level)), level).toEqual(reaches(level));
+      for (const [index, shared] of levels.entries()) {
+        const label = `${level} reader opening the ${shared} document`;
+        const opened = await api.call(reader(level), "GET", `/v1/shares/${shareIds[shared]}`);
+        const image = await api.call(reader(level), "GET", `/v1/shares/${shareIds[shared]}/assets/${PNG_HASH}`);
+        expect([opened.status, image.status], label).toEqual(index <= own ? [200, 200] : [404, 404]);
+        if (index <= own) expect(opened.json.record.data, label).toEqual(data(shared));
+      }
+    }
+    // The team next door gets what the units above it were sent, not this team's document.
+    expect(await incoming("outsider")).toEqual(reaches("division"));
+    expect((await api.call("outsider", "GET", `/v1/shares/${shareIds.team}`)).status).toBe(404);
+  });
+
+  it("removes readers at every level, who then reach nothing at all", async () => {
+    for (const level of levels) {
+      expect((await remove(level, reader(level))).status, level).toBe(204);
+      expect(await memberIds(level), level).toEqual([`dev:${author(level)}`]);
+      for (const path of ["/v1/records", "/v1/org", "/v1/shares/incoming", ...levels.map((shared) => `/v1/shares/${shareIds[shared]}`)]) {
+        expect((await api.call(reader(level), "GET", path)).json.code, `${level} ${path}`).toBe("not_member");
+      }
+      // Added back, they see what they saw before.
+      await api.call("boss", "PUT", `/v1/org/units/${unitIds[level]}/members/dev:${reader(level)}`, { role: "member" });
+      expect(await incoming(reader(level)), level).toEqual(reaches(level));
+    }
+  });
+
+  it("removes authors at every level: their document stops reaching anyone, and the others' still do", async () => {
+    for (const [index, level] of levels.entries()) {
+      const left = levels.slice(index + 1);
+      expect((await remove(level, author(level))).status, level).toBe(204);
+      expect(await memberIds(level), level).toEqual([`dev:${reader(level)}`]);
+      const own = await api.call(author(level), "GET", "/v1/records/document/plan");
+      expect(own.json.code, level).toBe("not_member");
+      expect((await api.call(author(level), "PUT", "/v1/records/document/new", { data: { title: "New" }, baseVersion: null })).json.code, level).toBe("not_member");
+      for (const viewer of levels) expect(await incoming(reader(viewer)), `${viewer} after ${level}`).toEqual(reaches(viewer, left));
+      // Not by its id either, for the item or its image.
+      for (const path of ["", `/assets/${PNG_HASH}`]) {
+        expect((await api.call(reader("team"), "GET", `/v1/shares/${shareIds[level]}${path}`)).status, level).toBe(404);
+      }
+    }
+  });
+
+  it("keeps a removed person's work, so adding them back restores it and its sharing", async () => {
+    for (const level of levels) {
+      await api.call("boss", "PUT", `/v1/org/units/${unitIds[level]}/members/dev:${author(level)}`, { role });
+      const mine = await api.call(author(level), "GET", "/v1/records");
+      expect(mine.json.records, level).toEqual([expect.objectContaining({ kind: "document", id: "plan", data: data(level) })]);
+      expect(await incoming(reader(level)), level).toContain(data(level).title);
+    }
+  });
+
+  it("keeps someone in the units they weren't removed from", async () => {
+    const user = reader("team");
+    await api.call("boss", "PUT", `/v1/org/units/${unitIds.department}/members/dev:${user}`, { role: "member" });
+    expect((await remove("team", user)).status).toBe(204);
+    expect(await incoming(user)).toEqual(reaches("department"));
+    expect((await api.call(user, "GET", `/v1/shares/${shareIds.team}`)).status).toBe(404);
+  });
+
+  it("records every addition, share and removal", async () => {
+    const { entries } = (await api.call("boss", "GET", "/v1/org/audit?limit=200")).json;
+    for (const level of levels) {
+      for (const action of ["member.add", "share.create", "member.remove"]) {
+        expect(entries, `${level} ${action}`).toContainEqual(expect.objectContaining({ action, unitId: unitIds[level] }));
+      }
+    }
   });
 });

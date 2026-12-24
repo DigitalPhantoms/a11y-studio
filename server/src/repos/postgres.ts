@@ -1,5 +1,5 @@
 /**
- * PostgreSQL (13 or later), through node-postgres. Works with managed
+ * PostgreSQL (11 or later), through node-postgres. Works with managed
  * Postgres too: Amazon RDS and Aurora, Azure Database, Cloud SQL, Neon,
  * Supabase, Crunchy, and others. Set DATABASE_URL.
  *
