@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { formatBytes, formatDateTime } from "../../lib/format";
-import type { AccountInfo, AuditEntry, Limit, OrgMember, OrgUnit, Role } from "../../lib/platform/adapters/org-http";
+import type { AccountInfo, ActivityList, AuditEntry, Limit, OrgMember, OrgUnit, Role } from "../../lib/platform/adapters/org-http";
 import { getOrgClient, refreshAccount } from "../../lib/platform/runtime";
 import ConfirmAction from "../confirm-action";
 import WorkspaceTabs from "../template-studio/workspace-tabs";
@@ -534,6 +534,13 @@ function MembersSection({
         </button>
       }
     >
+      {unit.parentId === null && (
+        <p className="field-hint">
+          This list may not show every Org Admin. The server’s settings can name others (A11Y_ORG_ADMINS and
+          A11Y_ORG_ADMIN_GROUPS), and they appear here only if they were also added to a unit. Check those settings too when you
+          review access.
+        </p>
+      )}
       {hasChildren && (
         <label className="checkbox-row admin-section-actions" htmlFor={toggleId}>
           <input id={toggleId} type="checkbox" checked={subtree} onChange={(event) => setSubtree(event.target.checked)} /> Include
@@ -1141,10 +1148,90 @@ const ACTIONS: Record<string, string> = {
   "share.create": "shared an item",
   "share.remove": "stopped sharing an item",
   // "for <person>" follows, from describeEntry.
+  "session.start": "signed in or came back",
+  "data.wipe": "wiped all their data",
 };
+
+const KIND_LABELS: Record<string, string> = {
+  template: "template",
+  document: "document",
+  drafts: "document draft",
+  builder: "Template Builder draft",
+};
+
+const REFUSED: Record<string, string> = {
+  forbidden: "their role doesn’t allow it",
+  not_member: "they aren’t in the organization",
+  not_shared: "the item isn’t shared with them",
+  invite_email: "the invitation is for another email address",
+  invite_invalid: "the invitation expired, was used up or was withdrawn",
+};
+
+/** The log's separate lists. Unit admins see the ones about their units; the rest are about the whole organization. */
+const LISTS: { id: ActivityList; label: string; help: string; wholeOrganization: boolean }[] = [
+  { id: "changes", label: "Organization changes", help: "Units, members, roles, invitations, limits and sharing.", wholeOrganization: false },
+  {
+    id: "signins",
+    label: "Sign-ins",
+    help: "Someone’s first visit, or their first after 30 minutes away. Wrong passwords are in your identity provider’s log.",
+    wholeOrganization: true,
+  },
+  {
+    id: "failed",
+    label: "Failed attempts",
+    help: "Requests the server refused: a sign-in that isn’t valid, a role that doesn’t allow it, or an item that isn’t shared.",
+    wholeOrganization: true,
+  },
+  {
+    id: "views",
+    label: "Document views",
+    help: "Shared templates and documents that someone else opened or copied. People opening their own work isn’t recorded.",
+    wholeOrganization: false,
+  },
+  {
+    id: "edits",
+    label: "Document edits",
+    help: "Templates, documents and drafts that were created, changed or removed. Work is listed by its id, never its title.",
+    wholeOrganization: true,
+  },
+  { id: "wipes", label: "Data wipes", help: "People who used Wipe data on the Settings page.", wholeOrganization: true },
+];
+
+function describeItem(entry: AuditEntry) {
+  const kind = KIND_LABELS[String(entry.detail.kind)] ?? "item";
+  return entry.detail.kind === "builder" ? `their ${kind}` : `a ${kind} (${String(entry.detail.recordId)})`;
+}
+
+/** Entries that read differently from "someone did something to someone". Null for the rest. */
+function describeEvent(entry: AuditEntry, who: string): string | null {
+  const { detail } = entry;
+  switch (entry.action) {
+    case "token.refused":
+      return detail.reason === "missing" ? "A request without a sign-in was refused" : "A request with an invalid or expired sign-in was refused";
+    case "access.denied":
+      return `${who} was refused: ${REFUSED[String(detail.reason)] ?? String(detail.reason)} (${String(detail.route)})`;
+    case "share.view":
+      return `${who} opened ${describeItem(entry)} shared by ${entry.target ? personLabel(entry.target) : "someone"}${entry.unitName ? ` with ${entry.unitName}` : ""}`;
+    case "record.create":
+      return `${who} created ${describeItem(entry)}`;
+    case "record.update":
+      return `${who} edited ${describeItem(entry)}`;
+    case "record.remove":
+      return `${who} removed ${describeItem(entry)}`;
+    case "data.wipe":
+      return `${who} ${ACTIONS[entry.action]}: ${Number(detail.records)} ${detail.records === 1 ? "item" : "items"}, ${formatBytes(Number(detail.bytes))}`;
+    default:
+      return null;
+  }
+}
 
 function describeEntry(entry: AuditEntry, units: OrgUnit[]) {
   const who = personLabel(entry.actor);
+  const event = describeEvent(entry, who);
+  if (event) {
+    const repeats = Number(entry.detail.repeats ?? 0);
+    return repeats > 0 ? `${event}, ${repeats} more ${repeats === 1 ? "time" : "times"} in 10 minutes` : event;
+  }
   const what = ACTIONS[entry.action] ?? entry.action;
   const target =
     entry.target && entry.target.userId !== entry.actor.userId
@@ -1157,21 +1244,54 @@ function describeEntry(entry: AuditEntry, units: OrgUnit[]) {
 }
 
 function ActivitySection({ unit, units }: { unit: OrgUnit; units: OrgUnit[] }) {
+  const lists = LISTS.filter((item) => unit.parentId === null || !item.wholeOrganization);
+  const [chosen, setChosen] = useState<ActivityList>("changes");
+  const list = lists.find((item) => item.id === chosen) ?? lists[0];
+  const id = useId();
+
+  return (
+    <Section title="Activity" id="unit-activity">
+      <div className="settings-form">
+        <label htmlFor={id}>Show</label>
+        <select
+          id={id}
+          className="text-input"
+          value={list.id}
+          onChange={(event) => setChosen(event.target.value as ActivityList)}
+          aria-describedby={`${id}-help`}
+        >
+          {lists.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <p className="field-hint" id={`${id}-help`}>
+          {list.help}
+        </p>
+      </div>
+      <ActivityEntries key={`${unit.id}:${list.id}`} unit={unit} units={units} list={list} />
+    </Section>
+  );
+}
+
+function ActivityEntries({ unit, units, list }: { unit: OrgUnit; units: OrgUnit[]; list: (typeof LISTS)[number] }) {
   const [pages, setPages] = useState<AuditEntry[][]>([]);
   const [next, setNext] = useState<string | null>(null);
-  const first = useLoad(`audit:${unit.id}`, async () => (await getOrgClient()).audit(unit.id));
+  const first = useLoad(`audit:${unit.id}:${list.id}`, async () => (await getOrgClient()).audit(unit.id, list.id));
   const [error, setError] = useState("");
   const entries = [...(first.data?.entries ?? []), ...pages.flat()];
   const more = pages.length > 0 ? next : (first.data?.next ?? null);
 
   return (
-    <Section title="Activity" id="unit-activity">
+    <>
+      {!first.data && !first.error && <p>Loading…</p>}
       {first.error && <p className="settings-status" data-problem>{first.error}</p>}
       {first.data &&
         (entries.length === 0 ? (
-          <p>No activity yet.</p>
+          <p>Nothing here yet.</p>
         ) : (
-          <ol className="admin-activity">
+          <ol className="admin-activity" aria-label={list.label}>
             {entries.map((entry) => (
               <li key={entry.id}>
                 <time dateTime={entry.at}>{formatDateTime(entry.at)}</time> {describeEntry(entry, units)}
@@ -1187,7 +1307,7 @@ function ActivitySection({ unit, units }: { unit: OrgUnit; units: OrgUnit[] }) {
             className="button button-secondary"
             onClick={async () => {
               try {
-                const page = await (await getOrgClient()).audit(unit.id, more);
+                const page = await (await getOrgClient()).audit(unit.id, list.id, more);
                 setPages((current) => [...current, page.entries]);
                 setNext(page.next);
               } catch (failure) {
@@ -1199,6 +1319,6 @@ function ActivitySection({ unit, units }: { unit: OrgUnit; units: OrgUnit[] }) {
           </button>
         </div>
       )}
-    </Section>
+    </>
   );
 }

@@ -116,11 +116,17 @@ audience on both sides.
 | --- | --- | --- |
 | Auth0 | `https://<tenant>.auth0.com/` | Set the audience to your API identifier. |
 | Okta | `https://<org>.okta.com/oauth2/default` | Use a custom authorization server for an audience. |
-| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant-id>/v2.0` | Expose an API and request its scope (`api://<id>/access`) in `NEXT_PUBLIC_A11Y_OIDC_SCOPE`. Set `OIDC_AUDIENCE` to the API's client id. |
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant-id>/v2.0` | Expose an API and request its scope (`api://<id>/access`) in `NEXT_PUBLIC_A11Y_OIDC_SCOPE`. In the API's app manifest, set `requestedAccessTokenVersion` to `2`: the default is version 1, whose issuer doesn't match, so every request gets a `401`. Set `OIDC_AUDIENCE` to the API's client id. See [Microsoft Entra ID and organizations](#microsoft-entra-id-and-organizations). |
 | Keycloak | `https://<host>/realms/<realm>` | Add an audience mapper if you check the audience. |
 | Authentik, Zitadel | The provider's issuer URL | |
 | Amazon Cognito | `https://cognito-idp.<region>.amazonaws.com/<pool-id>` | Cognito access tokens have no `aud`, so leave `OIDC_AUDIENCE` empty. |
-| Google | `https://accounts.google.com` | Access tokens are opaque: set `OIDC_TOKEN_CHECK=userinfo` on the server. |
+| Google | `https://accounts.google.com` | Access tokens are opaque: set `OIDC_TOKEN_CHECK=userinfo` and `OIDC_AUDIENCE` to the app's client id on the server. The API then asks Google which app each token was issued to, and refuses other apps' tokens. |
+
+With `OIDC_TOKEN_CHECK=userinfo` and any provider but Google, the API can't tell
+which app a token was issued to, so it refuses to start if `OIDC_AUDIENCE` is
+set. Use that only with an issuer that nobody else can register apps with, and
+prefer `jwt` with an audience. The issuer can be written with or without its
+final slash.
 
 If the provider's token endpoint is on a different origin from its issuer,
 add that origin to `NEXT_PUBLIC_A11Y_CONNECT_SRC`.
@@ -269,7 +275,8 @@ Division and Team Templates and Documents, then items shared directly with
 them; an item shared more than one way is listed once, at its broadest level),
 and can copy it into their own
 library. A copy is theirs from then on. Sharing stops when the owner withdraws
-it, removes the item, deletes their data, or leaves the organization.
+it, removes the item, deletes their data, or leaves the organization (it
+resumes if they are added again, unless someone took the share down).
 Recipients can't change the original.
 
 **Limits.** Each person's storage (bytes of saved JSON plus images) and number
@@ -286,10 +293,28 @@ why the person may manage it, and has tabs: Members (role, last activity and
 storage used, with details per person), Add people (by email, from those who
 have signed in, or with an invitation link), its sub-units, Limits, Shared
 items, Activity and Settings (rename or remove). The unit and tab are kept in
-the address, so Back, reload and a copied link return to the same place. The
-log records who did what and when (units, members, roles,
-invitations, limits and shares), by id, never the content or title of anyone's
-work. Organization admins see the whole log.
+the address, so Back, reload and a copied link return to the same place.
+
+**The activity log** has a separate list for each kind of event. It records who
+did what and when, by id, never the content or title of anyone's work.
+
+| List | What it records | Who sees it |
+| --- | --- | --- |
+| Organization changes | Units, members, roles, invitations, limits and shares | Admins, for their units |
+| Document views | Shared items opened or copied by someone other than their owner | Admins, for items shared with their units; organization admins, all |
+| Sign-ins | A person's first request, or their first after 30 minutes away | Organization admins |
+| Failed attempts | Requests with a missing, invalid or expired token, or refused because of a role, membership, invitation or share | Organization admins |
+| Document edits | Templates, documents and drafts created, changed or removed when they sync, private ones included | Organization admins |
+| Data wipes | **Wipe data** on the Settings page, with how much was removed | Organization admins |
+
+What it can't show: wrong passwords and MFA failures happen at your identity
+provider, so look in its log. People opening their own work, and work not yet
+synced, never reach the server. The app saves as people type, so repeats of one
+event within ten minutes are counted in one later entry (counts still waiting
+are lost if the server is killed rather than stopped). No route changes or
+deletes entries, but someone with write access to the database could, and
+nothing removes old ones: export the log to separate storage, and set a
+retention period.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -308,8 +333,28 @@ For adding people by email and for admin groups, the access token (or, with
 `email_verified` and, if you use groups, the groups claim. Many providers leave
 these out of access tokens by default. Add them with a claim mapping or an
 action: in Auth0 an Action, in Okta a custom claim on the authorization server,
-in Entra ID optional claims, in Keycloak a protocol mapper on the client, and
+in Keycloak a protocol mapper on the client, and
 in Cognito a pre-token-generation trigger.
+
+### Microsoft Entra ID and organizations
+
+Entra ID's [documented token claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)
+don't include `email_verified`, and Microsoft says never to use `email` to
+decide access. So with Entra, don't rely on anything here that needs a verified
+email: adding people by email, email addresses in `A11Y_ORG_ADMINS`, or
+`A11Y_ORG_JOIN_DOMAINS`. Instead:
+
+- **Name admins with an app role.** Define a role on the API's app
+  registration, assign it to people or a group, set `A11Y_GROUPS_CLAIM=roles`,
+  and put the role's value in `A11Y_ORG_ADMIN_GROUPS`. The `groups` claim also
+  works, with group object ids, but Entra leaves it out of the token for anyone
+  in more than 200 groups, who would then lose the admin role.
+- **Add people** with an invitation link, or by choosing them after they have
+  signed in. Or set `A11Y_ORG_JOIN=open` and require assignment to the app in
+  Entra, so that only the people you assign can join.
+
+An app role or group makes someone an organization admin only. Units, and roles
+in them, are managed in the admin console; nothing syncs from Entra.
 
 The organization tables live in the same database as the records
 (`a11y_org_*`). To keep them elsewhere, implement `OrgRepository` in
@@ -361,7 +406,8 @@ engine.
 - `NEXT_PUBLIC_A11Y_AUTH=dev` lets anyone sign in as anyone. The reference
   server refuses it when `NODE_ENV=production`.
 - With organizations on, admins see the names, email addresses, last activity
-  and storage use of the people in the units they manage, and members can find
+  and storage use of the people in the units they manage, organization admins
+  see when people sign in and edit (not what they wrote), and members can find
   each other by name or email to share. Tell your users (the Privacy Policy
   page of a synced build says so). Every permission check is in
   `server/src/org/policy.ts`, tested in `server/test/org-policy.test.ts` and

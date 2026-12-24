@@ -375,6 +375,166 @@ describe("sharing by an admin who comes from a sign-in group", () => {
   });
 });
 
+describe("sharing by someone who leaves the organization", () => {
+  it("stops at once, for the item and its images, even for people who kept its id", async () => {
+    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const api = await start({
+      org,
+      orgSettings: { enabled: true, name: "Example Org", admins: ["dev:boss"], adminGroups: [], join: "invite", joinDomains: [] },
+    });
+    for (const user of ["boss", "ann", "bob"]) await api.call(user, "GET", "/v1/me");
+    const rootId = (await api.call("boss", "GET", "/v1/org")).json.rootId as string;
+    const member = (user: string, method: string, body?: unknown) => api.call("boss", method, `/v1/org/units/${rootId}/members/dev:${user}`, body);
+    for (const user of ["ann", "bob"]) await member(user, "PUT", { role: "member" });
+
+    await api.call("ann", "PUT", `/v1/assets/${PNG_HASH}`, new Uint8Array(PNG), { "Content-Type": "image/png" });
+    await api.call("ann", "PUT", "/v1/records/template/t1", { data: { title: "Plan", image: `a11y-asset:${PNG_HASH}` }, baseVersion: null });
+    const toBob = await api.call("ann", "POST", "/v1/shares", { kind: "template", recordId: "t1", target: { type: "user", id: "dev:bob" } });
+    const toUnit = await api.call("ann", "POST", "/v1/shares", { kind: "template", recordId: "t1", target: { type: "unit", id: rootId } });
+    const paths = [toBob, toUnit].flatMap(({ json }) => [`/v1/shares/${json.id}`, `/v1/shares/${json.id}/assets/${PNG_HASH}`]);
+    for (const path of paths) expect((await api.call("bob", "GET", path)).status).toBe(200);
+
+    expect((await member("ann", "DELETE")).status).toBe(204);
+    expect((await api.call("bob", "GET", "/v1/shares/incoming")).json.shares).toEqual([]);
+    for (const path of paths) expect((await api.call("bob", "GET", path)).status).toBe(404);
+    // An admin can still take down what was left behind.
+    expect((await api.call("boss", "DELETE", `/v1/shares/${toUnit.json.id}`)).status).toBe(204);
+  });
+
+  it("keeps working for an admin named in the settings, who needs no unit", async () => {
+    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const api = await start({
+      org,
+      orgSettings: { enabled: true, name: "Example Org", admins: ["boss@example.com"], adminGroups: [], join: "open", joinDomains: [] },
+    });
+    for (const user of ["boss", "bob"]) await api.call(user, "GET", "/v1/me");
+    await api.call("boss", "PUT", "/v1/records/template/t1", { data: { title: "Plan" }, baseVersion: null });
+    const share = await api.call("boss", "POST", "/v1/shares", { kind: "template", recordId: "t1", target: { type: "user", id: "dev:bob" } });
+    expect((await api.call("bob", "GET", `/v1/shares/${share.json.id}`)).status).toBe(200);
+  });
+});
+
+describe("the activity log's separate lists", () => {
+  async function setUp(extra: Partial<AppOptions> = {}) {
+    const org = await createSqlOrgRepository(await createSqliteOrgDriver(":memory:"));
+    const logs: string[] = [];
+    const api = await start({
+      org,
+      orgSettings: { enabled: true, name: "Example Org", admins: ["dev:boss"], adminGroups: [], join: "invite", joinDomains: [] },
+      log: (line) => logs.push(line),
+      ...extra,
+    });
+    await api.call("boss", "GET", "/v1/me");
+    const rootId = (await api.call("boss", "GET", "/v1/org")).json.rootId as string;
+    const unit = (await api.call("boss", "POST", "/v1/org/units", { parentId: rootId, name: "Engineering" })).json.id as string;
+    for (const [user, role] of [["ann", "admin"], ["bob", "member"]]) {
+      await api.call(user, "GET", "/v1/me");
+      await api.call("boss", "PUT", `/v1/org/units/${unit}/members/dev:${user}`, { role });
+    }
+    type Entry = { action: string; actor: { userId: string }; target: { userId: string } | null; detail: Record<string, unknown> };
+    const list = async (name: string, who = "boss", unitId = rootId) =>
+      (await api.call(who, "GET", `/v1/org/audit?limit=200&unitId=${unitId}&list=${name}`)).json.entries as Entry[];
+    return { api, org, rootId, unit, list, logs };
+  }
+
+  it("records sign-ins, once per visit, and again after time away", async () => {
+    const { api, org, list } = await setUp();
+    const starts = async () => (await list("signins")).filter((e) => e.actor.userId === "dev:bob");
+    await api.call("bob", "GET", "/v1/records");
+    expect(await starts()).toMatchObject([{ action: "session.start", detail: { first: true } }]);
+
+    // Last seen 31 minutes ago, on a server that has just started.
+    await org.touchUser({ userId: "dev:bob", name: "bob", email: null, emailVerified: false }, new Date(Date.now() - 31 * 60_000).toISOString());
+    const later = await start({ org, orgSettings: { enabled: true, name: "Example Org", admins: ["dev:boss"], adminGroups: [], join: "invite", joinDomains: [] } });
+    await Promise.all([later.call("bob", "GET", "/v1/me"), later.call("bob", "GET", "/v1/records")]);
+    expect((await starts()).map((e) => e.detail.first)).toEqual([false, true]);
+  });
+
+  it("records refused attempts without ids, tokens or made-up paths, and without telling the caller more", async () => {
+    const { api, unit, list } = await setUp();
+    await fetch(`${api.base}/v1/me`);
+    await fetch(`${api.base}/v1/me`, { headers: { Authorization: "Bearer secret-stolen-token" } });
+    await api.call("bob", "PATCH", `/v1/org/units/${unit}`, { name: "Mine now" });
+    await api.call("mallory", "GET", "/v1/records");
+    await api.call("ann", "PUT", "/v1/records/template/t1", { data: { title: "Private plan" }, baseVersion: null });
+    const share = await api.call("ann", "POST", "/v1/shares", { kind: "template", recordId: "t1", target: { type: "user", id: "dev:bob" } });
+    await api.call("boss", "PUT", `/v1/org/units/${unit}/members/dev:mallory`, { role: "member" });
+    const hidden = await api.call("mallory", "GET", `/v1/shares/${share.json.id}`);
+    const unknown = await api.call("mallory", "GET", "/v1/shares/no-such-share");
+    expect(hidden).toMatchObject({ status: 404, json: unknown.json });
+
+    const failed = await list("failed");
+    expect(failed.map((e) => [e.actor.userId, e.detail.reason, e.detail.route])).toEqual([
+      ["dev:mallory", "not_shared", "GET /v1/shares/:id"],
+      ["dev:mallory", "not_member", "GET /v1/records"],
+      ["dev:bob", "forbidden", "PATCH /v1/org/units/:id"],
+      ["", "invalid", undefined],
+      ["", "missing", undefined],
+    ]);
+    expect(JSON.stringify(failed)).not.toMatch(/secret-stolen-token|Mine now|Private plan/);
+  });
+
+  it("records views, edits and wipes by id, never by title", async () => {
+    const { api, unit, list } = await setUp();
+    const saved = await api.call("ann", "PUT", "/v1/records/template/t1", { data: { title: "Private plan" }, baseVersion: null });
+    const edited = await api.call("ann", "PUT", "/v1/records/template/t1", { data: { title: "Private plan 2" }, baseVersion: saved.json.version });
+    // A refused save is not an edit.
+    expect((await api.call("ann", "PUT", "/v1/records/template/t1", { data: {}, baseVersion: "0" })).status).toBe(409);
+    const share = await api.call("ann", "POST", "/v1/shares", { kind: "template", recordId: "t1", target: { type: "unit", id: unit } });
+    await api.call("bob", "GET", `/v1/shares/${share.json.id}`);
+    await api.call("ann", "GET", `/v1/shares/${share.json.id}`); // Her own: not a view.
+    await api.call("ann", "DELETE", `/v1/records/template/t1?baseVersion=${edited.json.version}`);
+    await api.call("bob", "PUT", "/v1/records/document/d1", { data: { title: "Bob's letter" }, baseVersion: null });
+    await api.call("bob", "DELETE", "/v1/me/data");
+
+    expect(await list("views")).toMatchObject([
+      { action: "share.view", actor: { userId: "dev:bob" }, target: { userId: "dev:ann" }, detail: { kind: "template", recordId: "t1" } },
+    ]);
+    expect((await list("edits")).map((e) => [e.actor.userId, e.action])).toEqual([
+      ["dev:bob", "record.create"],
+      ["dev:ann", "record.remove"],
+      ["dev:ann", "record.update"],
+      ["dev:ann", "record.create"],
+    ]);
+    expect(await list("wipes")).toMatchObject([{ actor: { userId: "dev:bob" }, detail: { records: 1 } }]);
+    const all = (await api.call("boss", "GET", "/v1/org/audit?limit=200")).json;
+    expect(JSON.stringify(all)).not.toMatch(/Private plan|Bob's letter/);
+  });
+
+  it("keeps each list to its own events, and a unit admin to their units", async () => {
+    const { api, unit, rootId, list } = await setUp();
+    await api.call("ann", "PUT", "/v1/records/template/t1", { data: { title: "x" }, baseVersion: null });
+    const share = await api.call("ann", "POST", "/v1/shares", { kind: "template", recordId: "t1", target: { type: "unit", id: unit } });
+    await api.call("bob", "GET", `/v1/shares/${share.json.id}`);
+
+    expect(new Set((await list("changes")).map((e) => e.action))).toEqual(new Set(["unit.create", "member.add", "share.create"]));
+    expect(await list("views", "ann", unit)).toHaveLength(1);
+    for (const name of ["signins", "failed", "edits", "wipes"]) expect(await list(name, "ann", unit)).toEqual([]);
+    expect((await api.call("ann", "GET", `/v1/org/audit?unitId=${rootId}&list=signins`)).status).toBe(403);
+    expect((await api.call("bob", "GET", `/v1/org/audit?unitId=${unit}&list=views`)).status).toBe(403);
+    for (const name of ["nope", "constructor", ""]) expect((await api.call("boss", "GET", `/v1/org/audit?list=${name}`)).status).toBe(400);
+  });
+
+  it("counts repeats instead of writing one entry for each autosave", async () => {
+    const { api, list } = await setUp({ activityWindowMs: 400 });
+    let version: string | null = null;
+    for (let index = 0; index < 5; index += 1) {
+      version = (await api.call("ann", "PUT", "/v1/records/template/t1", { data: { index }, baseVersion: version })).json.version as string;
+    }
+    const updates = async () => (await list("edits")).filter((e) => e.action === "record.update");
+    await expect.poll(async () => (await updates()).map((e) => e.detail.repeats), { timeout: 5_000 }).toEqual([3, undefined]);
+  });
+
+  it("still saves work when the log can't be written", async () => {
+    const { api, org, logs } = await setUp();
+    org.appendAudit = async () => {
+      throw new Error("disk full");
+    };
+    expect((await api.call("ann", "PUT", "/v1/records/template/t1", { data: { title: "x" }, baseVersion: null })).status).toBe(200);
+    expect(logs).toContain("error activity log: Error: disk full");
+  });
+});
+
 describe("joining without an invitation", () => {
   it("adds people at listed email domains, or anyone when sign-up is open", async () => {
     const domain = await start({

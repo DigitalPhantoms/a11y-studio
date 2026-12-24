@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { createApp } from "../src/app.ts";
-import { createDevVerifier, createJwtVerifier } from "../src/auth.ts";
+import { createDevVerifier, createJwtVerifier, createUserinfoVerifier } from "../src/auth.ts";
 import { readServerConfig } from "../src/config.ts";
 import { createMemoryBlobs, createMemoryRecords } from "../src/repos/memory.ts";
 
@@ -173,6 +173,51 @@ describe("OIDC token check", () => {
     const unsigned = `${Buffer.from('{"alg":"none"}').toString("base64url")}.${Buffer.from(JSON.stringify({ sub: "x", iss: issuer, aud: "a11y-api" })).toString("base64url")}.`;
     expect(await verifier.verify(unsigned)).toBeNull();
   });
+
+  it("accepts an issuer that ends in a slash (Auth0, Authentik), however it is configured", async () => {
+    const { privateKey, publicKey } = await generateKeyPair("RS256");
+    const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" }] });
+    const sign = (iss: string) =>
+      new SignJWT({ sub: "user-1", iss, aud: "a11y-api" }).setProtectedHeader({ alg: "RS256", kid: "k1" }).setExpirationTime("5m").sign(privateKey);
+    for (const configured of ["https://tenant.example.test/", "https://tenant.example.test"]) {
+      const { auth } = readServerConfig({ OIDC_ISSUER: configured, OIDC_AUDIENCE: "a11y-api", A11Y_ALLOWED_ORIGINS: APP_ORIGIN });
+      if (auth.kind !== "oidc") throw new Error("expected oidc");
+      const verifier = createJwtVerifier({ ...auth, keys });
+      expect(await verifier.verify(await sign("https://tenant.example.test/"))).toMatchObject({ userId: "user-1" });
+      expect(await verifier.verify(await sign("https://tenant.example.test"))).toMatchObject({ userId: "user-1" });
+      expect(await verifier.verify(await sign("https://tenant.example.test/other"))).toBeNull();
+    }
+  });
+
+  it("refuses an opaque Google token issued to another app, or for someone else", async () => {
+    const { auth } = readServerConfig({
+      OIDC_ISSUER: "https://accounts.google.com",
+      OIDC_TOKEN_CHECK: "userinfo",
+      OIDC_AUDIENCE: "our-client-id",
+      A11Y_ALLOWED_ORIGINS: APP_ORIGIN,
+    });
+    if (auth.kind !== "oidc") throw new Error("expected oidc");
+    const tokenInfo: Record<string, unknown> = {
+      ours: { aud: "our-client-id", sub: "user-1" },
+      "another-app": { aud: "another-client-id", sub: "user-1" },
+      "another-person": { aud: "our-client-id", sub: "user-2" },
+      "no-audience": { sub: "user-1" },
+    };
+    const urls: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.endsWith("/.well-known/openid-configuration")) return Response.json({ userinfo_endpoint: "https://google.example.test/userinfo" });
+      const token = (new Headers(init?.headers).get("authorization") ?? "").replace("Bearer ", "");
+      if (url === "https://google.example.test/userinfo") return Response.json({ sub: "user-1", email: "ada@example.test", email_verified: true });
+      return token in tokenInfo ? Response.json(tokenInfo[token]) : new Response("{}", { status: 400 });
+    }) as typeof fetch;
+    const verifier = createUserinfoVerifier({ ...auth, fetchImpl });
+    expect(await verifier.verify("ours")).toMatchObject({ userId: "user-1", emailVerified: true });
+    for (const token of ["another-app", "another-person", "no-audience", "unknown"]) expect(await verifier.verify(token)).toBeNull();
+    // The token travels in a header, never in a URL that could be logged.
+    for (const url of urls) expect(url).not.toMatch(/another-app|ours|access_token/);
+  });
 });
 
 describe("server config", () => {
@@ -180,5 +225,14 @@ describe("server config", () => {
     expect(() => readServerConfig({ NODE_ENV: "production", A11Y_AUTH: "dev", A11Y_ALLOWED_ORIGINS: APP_ORIGIN })).toThrow(/refused/);
     expect(() => readServerConfig({ A11Y_AUTH: "dev" })).toThrow(/A11Y_ALLOWED_ORIGINS/);
     expect(readServerConfig({ A11Y_AUTH: "dev", A11Y_ALLOWED_ORIGINS: `${APP_ORIGIN}/` }).allowedOrigins).toEqual([APP_ORIGIN]);
+  });
+
+  it("never ignores the audience with OIDC_TOKEN_CHECK=userinfo", () => {
+    const env = { OIDC_TOKEN_CHECK: "userinfo", A11Y_ALLOWED_ORIGINS: APP_ORIGIN };
+    // Anyone can register an app with Google, so its tokens must be tied to this one.
+    expect(() => readServerConfig({ ...env, OIDC_ISSUER: "https://accounts.google.com" })).toThrow(/OIDC_AUDIENCE is required/);
+    // Other providers' userinfo replies don't name an audience: refuse a setting that would do nothing.
+    expect(() => readServerConfig({ ...env, OIDC_ISSUER: "https://idp.example.test", OIDC_AUDIENCE: "a11y-api" })).toThrow(/can't be checked/);
+    expect(readServerConfig({ ...env, OIDC_ISSUER: "https://idp.example.test" }).auth).toMatchObject({ tokenCheck: "userinfo" });
   });
 });

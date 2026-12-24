@@ -35,6 +35,7 @@ server.listen(config.port, config.host, () => {
 
 async function shutdown() {
   server.close();
+  await handle.flush();
   await Promise.allSettled([records.close(), blobs.close(), org?.close()]);
   process.exit(0);
 }

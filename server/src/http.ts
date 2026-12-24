@@ -5,10 +5,13 @@ export class HttpError extends Error {
   status: number;
   /** A stable code clients can act on, such as "quota" or "not_member". */
   code?: string;
-  constructor(status: number, message: string, code?: string) {
+  /** Why this counts as a refused attempt in the activity log. Never sent to the caller. */
+  denied?: string;
+  constructor(status: number, message: string, code?: string, denied?: string) {
     super(message);
     this.status = status;
     this.code = code;
+    this.denied = denied;
   }
 }
 

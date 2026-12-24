@@ -229,11 +229,11 @@ Organization admins are named in `A11Y_ORG_ADMINS` (token `sub` values or verifi
 | Withdraw an invitation link | **Add people**, the link's row |
 | Set a storage or item limit for a unit (or, as organization admin, a person) | **Limits** |
 | Take down something shared with a unit | **Shared items** |
-| Review who changed what | **Activity** |
+| Review changes, sign-ins, failed attempts, document views, document edits and data wipes | **Activity**, then choose a list under **Show** (unit admins see changes and views for their units) |
 
 A role applies in its unit and every unit below it. Unit admins can't act above their unit or make anyone an admin above it, an invitation link never grants an admin role, and the API refuses changes that would lock the last admin out. Prefer adding people by email; invitation links are bearer secrets until used up or expired (7 days by default, at most 90). Details: [self-hosting guide](self-hosting.md#organizations-sharing-and-limits).
 
-**Quarterly access review (SOC 2 CC6.2, CC6.3).** List admins and members per unit in the admin console, compare with HR records, remove leavers, and keep the review record. Use the activity log as evidence. To keep it beyond the database, export it with `GET /v1/org/audit` (paged with `before`, up to 200 entries a page) using an organization admin's token.
+**Quarterly access review (SOC 2 CC6.2, CC6.3).** List admins and members per unit in the admin console. Add the organization admins named in `A11Y_ORG_ADMINS` and the members of the groups in `A11Y_ORG_ADMIN_GROUPS`: the console doesn't list them unless they were also added to a unit. Compare with HR records, remove leavers, and keep the review record. Use the activity log as evidence. To keep it beyond the database, export it with `GET /v1/org/audit` (paged with `before`, up to 200 entries a page; `list=` picks one list) using an organization admin's token.
 
 ### 7.3 Storage limits
 
@@ -259,10 +259,12 @@ The browser copies are not a backup. Back up the API's storage:
 
 Images are referenced by their SHA-256, so restoring a database without its images leaves broken pictures; restore both from the same point. Test a restore at least once a year (SOC 2 A1.2) and set a retention period for tombstones and backups.
 
+**After restoring an older backup**, each browser that synced since it was taken puts its newer work back: once a day, when it next tries to change something the server refuses, at sign-out, or at once when the person chooses **Settings → Sync now**. Ask people to do that after a restore. What can't come back this way: work whose browser copy is gone (the person signed out or cleared it), and anything only on the server since the backup, which is units, members, roles, invitations, limits, shares and the activity log. Items removed since the backup reappear.
+
 ### 7.6 Monitoring and logs
 
 - **Liveness:** `GET /healthz` returns `200 {"ok":true}` without a token. It checks that the process is up, not that the database is reachable; alert on `5xx` rates from the proxy as well.
-- **API logs** go to standard output, one line per request: method, route pattern, status and duration, plus `error …` lines with storage-layer messages. They never contain tokens, ids or content. Keep them, and the host's access and deploy logs, for at least a year.
+- **API logs** go to standard output, one line per request: method, route pattern, status and duration, plus `error …` lines with storage-layer messages. They never contain tokens, ids or content. `error activity log` means an entry could not be written; the request itself succeeded. Keep them, and the host's access and deploy logs, for at least a year.
 - **App:** a static site; monitor uptime and TLS expiry at the host or CDN.
 
 ### 7.7 Upgrades
@@ -296,9 +298,10 @@ Nothing proposes dependency updates automatically: Dependabot is off, to save Gi
 | API exits with `A11Y_ALLOWED_ORIGINS is required` | Set it to the app's origin, such as `https://docs.example.org` |
 | Browser console: request blocked by CSP (`connect-src`) | The identity provider's token endpoint is on another origin: add it to `NEXT_PUBLIC_A11Y_CONNECT_SRC` and rebuild |
 | `403 Origin not allowed` from the API | The app's origin is missing from `A11Y_ALLOWED_ORIGINS` (scheme, host and port must match) |
-| `401 Sign in required` on every call | Token audience or issuer mismatch: compare `OIDC_ISSUER` and `OIDC_AUDIENCE` with the token. Opaque tokens (Google) need `OIDC_TOKEN_CHECK=userinfo` |
+| `401 Sign in required` on every call | Token audience or issuer mismatch: compare `OIDC_ISSUER` and `OIDC_AUDIENCE` with the token. With Entra ID, check that the API's `requestedAccessTokenVersion` is `2`. Opaque tokens (Google) need `OIDC_TOKEN_CHECK=userinfo` and `OIDC_AUDIENCE` set to the app's client id |
+| API exits with `OIDC_AUDIENCE is required with this issuer` or `OIDC_AUDIENCE can't be checked` | With `OIDC_TOKEN_CHECK=userinfo`, Google needs `OIDC_AUDIENCE` (the app's client id), and other providers can't check one. See the [provider notes](self-hosting.md#1-register-the-app-with-your-identity-provider) |
 | Users have to sign in again whenever the access token expires | Refresh tokens aren't issued: enable them (with rotation), and add `offline_access` to `NEXT_PUBLIC_A11Y_OIDC_SCOPE` if the provider needs it. Hidden-iframe renewal can't work, because the CSP blocks frames |
-| Admin console missing for an admin | `A11Y_ORG` is off, or the token lacks the `email`/`email_verified` or groups claim that `A11Y_ORG_ADMINS`/`A11Y_ORG_ADMIN_GROUPS` relies on |
+| Admin console missing for an admin | `A11Y_ORG` is off, or the token lacks the `email`/`email_verified` or groups claim that `A11Y_ORG_ADMINS`/`A11Y_ORG_ADMIN_GROUPS` relies on. With Entra ID, use an [app role](self-hosting.md#microsoft-entra-id-and-organizations) |
 | The sync status says a storage limit was reached | The user reached their limit (the API replied `413`, code `quota`). Raise it in **Limits**, or ask them to remove items |
 | "This browser couldn't save your latest changes" on every page | Browser storage for the site is full or blocked. The notice links to Settings, where the user can download a backup and free space; private browsing may also cause it |
 | `npm run security:scan` says Docker is not running | Start Docker Desktop or the daemon |

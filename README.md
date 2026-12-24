@@ -14,7 +14,7 @@ By default A11y Studio is a static site: work stays in each visitor's browser, P
 | [Installation and administration guide](docs/installation-and-administration.md) | Installing, building, deploying, configuring, operating, upgrading, backing up and troubleshooting | Generated sections checked in CI |
 | [Technology and system requirements](docs/reports/technology-and-system-requirements.md) | Runtimes, browsers, hardware, network, every dependency with its version and license | Generated sections checked in CI |
 | [Self-hosting guide](docs/self-hosting.md) | Synced mode: identity providers, the sync API, organizations, plugging in another backend | Maintained by hand |
-| [API contract](docs/api/openapi.yaml) | OpenAPI 3.1 description of the sync API (v1.1.0) | Source of truth |
+| [API contract](docs/api/openapi.yaml) | OpenAPI 3.1 description of the sync API (v1.2.0) | Source of truth |
 | [SOC 2 readiness](docs/compliance/soc2.md) | Controls, evidence, and the CSP rationale | Maintained by hand |
 | [Accessibility conformance](docs/compliance/accessibility-conformance.md) | WCAG 2.2 AA and ATAG 2.0 AA for the app's own interface | Maintained by hand |
 | [Security policy](SECURITY.md) | How to report a vulnerability, and response targets | Maintained by hand |

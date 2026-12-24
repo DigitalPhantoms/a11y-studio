@@ -7,7 +7,7 @@ A Type II report covers an observation period, usually 3 to 12 months. This
 document records the controls the codebase provides, the evidence for each,
 and what the organization still has to put in place.
 
-Last reviewed: 2026-12-22.
+Last reviewed: 2026-12-24.
 
 ## System description (scope)
 
@@ -62,11 +62,11 @@ integrity of what is served, and the organization's own controls.
 | APP-13 | Users are told what is stored and how to delete it | P1.1, P4.2 | `app/privacy-policy/page.tsx` | Published page |
 | APP-14 | No secrets in the repository | CC6.1 | `.gitignore` excludes `.env*` and `*.pem`; the app needs no secrets (it is a public OIDC client); the reference server reads its secrets from the environment only, and `server/.env.example` holds none | Secret scanning (see below) |
 | APP-15 | The backend is chosen at build time, local by default; a setup that can't work or uses plain http fails the build; the CSP gains only the configured API and identity provider origins | CC6.6, CC8.1 | `app/lib/platform/config.ts`, `next.config.ts` | `tests/unit/platform-config.test.ts`; exact local-mode `connect-src` in `tests/e2e/security.spec.ts`; `tests/e2e-sync/sync.spec.ts` |
-| APP-16 | Synced mode: every API request needs a valid token from the configured provider (signature, issuer, audience, expiry, no `none` algorithm); each user reaches only their own records and images; CORS only for the app's origin, without credentials; bodies size-limited; images checked against their hash and file signature; logs hold no tokens, ids or content | CC6.1, CC6.6, CC7.2, C1.1 | `server/src/app.ts`, `server/src/auth.ts` | `server/test/api.test.ts`, `server/test/repositories.test.ts`, `tests/e2e-sync/sync.spec.ts` |
+| APP-16 | Synced mode: every API request needs a valid token from the configured provider (signature, issuer, audience when `OIDC_AUDIENCE` is set, expiry, no `none` algorithm; for Google's opaque tokens, that Google issued them to this app, and for other opaque tokens the provider's userinfo reply only); each user reaches only their own records and images; CORS only for the app's origin, without credentials; bodies size-limited; images checked against their hash and file signature; logs hold no tokens, ids or content | CC6.1, CC6.6, CC7.2, C1.1 | `server/src/app.ts`, `server/src/auth.ts` | `server/test/api.test.ts`, `server/test/repositories.test.ts`, `tests/e2e-sync/sync.spec.ts` |
 | APP-17 | Synced mode: data from the server is validated and sanitized like local data; asset references and record kinds are checked; after sign-in the app returns only to its own paths | CC6.8 | `app/lib/platform/adapters/data-http.ts`, `app/lib/platform/return-path.ts`, the stores' validators, `sanitizeRichHtml` | `tests/unit/platform-config.test.ts`, `tests/unit/platform-sync.test.ts` |
-| APP-19 | Synced mode with organizations (`A11Y_ORG=on`): only members read or write records and images; every organization action is checked against the unit tree and the caller's role (a role applies in its unit and below; unit admins can't act above their unit, make anyone an admin above it, or lock themselves out; only organization admins set personal limits or see the whole activity log); shared items are served only to the people and units they were shared with, and only the images they use; removing a record, deleting one's data, or leaving withdraws what was shared | CC6.1, CC6.2, CC6.3, C1.1 | `server/src/org/policy.ts`, `server/src/org/routes.ts` | `server/test/org-policy.test.ts`, `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts` |
+| APP-19 | Synced mode with organizations (`A11Y_ORG=on`): only members read or write records and images; every organization action is checked against the unit tree and the caller's role (a role applies in its unit and below; unit admins can't act above their unit, make anyone an admin above it, or lock themselves out; only organization admins set personal limits or see the whole activity log); shared items are served only to the people and units they were shared with, and only the images they use; removing a record, or deleting one's data, withdraws what was shared, and nothing shared by someone who has left can be read | CC6.1, CC6.2, CC6.3, C1.1 | `server/src/org/policy.ts`, `server/src/org/routes.ts` | `server/test/org-policy.test.ts`, `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts` |
 | APP-20 | Synced mode with organizations: invitation links carry a random 256-bit code stored only as its SHA-256, expire (at most 90 days), can be limited in uses and withdrawn, and are shown once; a link never grants an admin role, and older ones that did are refused; adding by email needs the provider's `email_verified`; the link code travels in the URL fragment, so it never reaches the app's web server | CC6.2 | `server/src/org/routes.ts`, `app/components/org/invite-accept.tsx` | `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts` |
-| APP-21 | Synced mode with organizations: an activity log records who changed units, members, roles, invitations, limits and shares, and when, by id and never with content or titles; admins read it for their units | CC7.2, CC4.1 | `a11y_org_audit` (`server/src/org/sql.ts`), `GET /v1/org/audit`, the admin console (`/admin`) | `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts` |
+| APP-21 | Synced mode with organizations: an activity log, in separate lists, records changes to units, members, roles, invitations, limits and shares; sign-ins; refused tokens and requests; views of shared items; edits; and data wipes: who and when, by id and never with content, titles or tokens. Admins read changes and views for their units; only organization admins read the rest. Not covered: failed passwords (the provider's log), people opening their own work, and tampering by someone with database access | CC7.2, CC4.1 | `a11y_org_audit` (`server/src/org/sql.ts`), `server/src/org/activity.ts`, `GET /v1/org/audit`, the admin console (`/admin`) | `server/test/org-api.test.ts`, `tests/e2e-sync/org.spec.ts` |
 | APP-22 | Synced mode: per-person storage limits (server default, per unit, per person) are enforced before a record or image is stored | A1.1 | `checkQuota` in `server/src/app.ts`, `effectiveLimit` in `server/src/org/policy.ts` | `server/test/org-policy.test.ts`, `server/test/org-api.test.ts` |
 | APP-23 | Static and dynamic security testing before each release and after security-relevant changes, started by hand: CodeQL (only in the Security workflow), Semgrep (OWASP Top 10 and others), Gitleaks over the git history, npm audit, and OWASP ZAP baseline, full active and OpenAPI scans of a production build and the reference API; an untriaged high or critical finding fails the scan; triage decisions and results are committed (a workflow run's results are also kept as artifacts for 90 days) | CC7.1, CC4.1, CC8.1 | `.github/workflows/security.yml`, `scripts/security/scan.mjs`, `docs/reports/security/triage.json` | `docs/reports/security-report.md`, `docs/reports/security/results.json`, CI run history and the `security-scan` artifacts |
 | APP-18 | Users can download all their data, remove it from the browser, and (synced mode) delete it from the server and their other devices (**Wipe data**, which keeps the account and session); signing out removes it from the browser and refuses to drop unsynced changes without a warning | P4.2, P4.3, C1.2 | `/settings` (`app/components/settings-panel.tsx`), `app/lib/platform/runtime.ts`, `DELETE /v1/me/data` | `tests/e2e-sync/sync.spec.ts`, `server/test/api.test.ts`, `tests/unit/platform-sync.test.ts` |
@@ -105,7 +105,9 @@ apply. APP-15 to APP-22 cover the code; the organization must add:
   provider's SOC 2 report. Accounts (creation, passwords, MFA, blocking) are
   managed in the provider. With organizations on, who is in the organization
   and in which unit is managed in A11y Studio's admin console: name
-  organization admins in `A11Y_ORG_ADMINS` or `A11Y_ORG_ADMIN_GROUPS`, review
+  organization admins in `A11Y_ORG_ADMINS` or `A11Y_ORG_ADMIN_GROUPS` (the
+  console lists them only if they were also added to a unit, so review those
+  settings too), review
   memberships and roles every quarter with the activity log, keep invitation
   links short-lived, and prefer adding people by email. Export the activity
   log (`GET /v1/org/audit`) to your log retention if the audit period needs it.
@@ -115,14 +117,18 @@ apply. APP-15 to APP-22 cover the code; the organization must add:
   for the app.
 - **Database and storage (C1.1, A1.2, CC6.1):** encryption at rest, private
   buckets, network access limited to the API, credentials in a secret
-  manager, and backups with tested restores. Choose and document a retention
+  manager, and backups with tested restores (browsers put work newer than the
+  backup back; `tests/unit/platform-sync.test.ts`). Choose and document a retention
   period: tombstones remain until purged.
 - **Privacy (P1 to P8):** the Privacy Policy page describes synced builds
   automatically, including what organization admins and members can see of
   each other; confirm it matches your deployment, and record deletion
   requests handled outside the app. Members' names, emails and last activity
   are kept in `a11y_org_users`; removing someone from every unit does not
-  delete that row, so handle erasure requests in the database too.
+  delete that row, so handle erasure requests in the database too. The
+  activity log (`a11y_org_audit`) records when people sign in and edit, and
+  nothing removes old entries: set a retention period, delete older rows on a
+  schedule, and check whether local law requires telling staff.
 - **Vendors (CC9.2):** add the identity provider, the database, and the
   storage provider to the vendor list.
 - **Change management (CC8.1):** run `npm run test:e2e:sync` and the server

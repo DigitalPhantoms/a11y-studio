@@ -184,5 +184,23 @@ test("an admin organizes people, a member shares a template, and the recipient c
   await expect(activity).toContainText("alice shared an item");
   await expect(activity).not.toContainText("Team handbook");
 
+  // Each kind of activity has its own list.
+  const show = activity.getByLabel("Show");
+  await show.selectOption({ label: "Document views" });
+  await expect(activity.getByRole("list", { name: "Document views" })).toContainText(/bob opened a template \(.+\) shared by alice/);
+  await expect(activity).not.toContainText("shared an item");
+  await show.selectOption({ label: "Document edits" });
+  await expect(activity.getByRole("list", { name: "Document edits" })).toContainText(/alice created a template/);
+  await show.selectOption({ label: "Sign-ins" });
+  await expect(activity.getByRole("list", { name: "Sign-ins" })).toContainText("bob signed in or came back");
+  await show.selectOption({ label: "Data wipes" });
+  await expect(activity).toContainText("Nothing here yet.");
+  await expect(activity).not.toContainText("Team handbook");
+  await expectAccessible(admin);
+
+  // The members list says that admins can also come from the server's settings.
+  await admin.getByRole("tab", { name: "Members" }).click();
+  await expect(admin.getByText(/may not show every Org Admin/)).toBeVisible();
+
   await Promise.all([adminContext.close(), aliceContext.close(), bobContext.close()]);
 });

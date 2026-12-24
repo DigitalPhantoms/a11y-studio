@@ -102,6 +102,7 @@ export const ORG_SCHEMA = `
     detail TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS a11y_org_audit_unit ON a11y_org_audit (unit_id, id);
+  CREATE INDEX IF NOT EXISTS a11y_org_audit_action ON a11y_org_audit (action, id);
 `;
 
 type UnitRow = { id: string; parent_id: string | null; level: UnitLevel; name: string; created_at: string };
@@ -457,13 +458,18 @@ export async function createSqlOrgRepository(driver: SqlDriver): Promise<OrgRepo
         [entry.id, entry.at, entry.actorId, entry.action, entry.unitId, entry.targetUserId, JSON.stringify(entry.detail)],
       );
     },
-    async listAudit({ unitIds, before, limit }) {
+    async listAudit({ unitIds, actions, before, limit }) {
       const where: string[] = [];
       const params: unknown[] = [];
       if (unitIds) {
         if (unitIds.length === 0) return [];
         where.push(`unit_id IN (${placeholders(unitIds.length)})`);
         params.push(...unitIds);
+      }
+      if (actions) {
+        if (actions.length === 0) return [];
+        where.push(`action IN (${placeholders(actions.length)})`);
+        params.push(...actions);
       }
       if (before) {
         where.push("id < ?");

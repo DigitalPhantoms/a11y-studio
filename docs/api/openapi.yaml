@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: A11y Studio sync API
-  version: "1.1.0"
+  version: "1.2.0"
   summary: The contract between A11y Studio and a backend that stores users' work.
   description: |
     A11y Studio's HTTP data adapter (`app/lib/platform/adapters/data-http.ts`)
@@ -584,10 +584,26 @@ paths:
       summary: The activity log, newest first (admins of the unit)
       description: |
         Entries about the unit and the units below it. For the root unit,
-        organization admins see every entry. Entries hold ids, roles and
-        numbers, never titles or content.
+        organization admins see every entry. Entries hold ids, roles, codes
+        and numbers, never titles or content.
+
+        The log has separate lists. `changes` and `views` of items shared with
+        a unit are about units, so their admins see them. The rest are about
+        the whole organization, for organization admins only:
+
+        - `changes`: units, members, roles, invitations, limits and shares.
+        - `signins`: a person's first request, or first after 30 minutes away.
+        - `failed`: refused tokens (`actor.userId` is empty) and refused requests.
+        - `views`: shared items opened by someone other than their owner.
+        - `edits`: records created, changed or removed.
+        - `wipes`: `DELETE /v1/me/data`.
+
+        Repeats of one event are counted: the first is written at once, and
+        `detail.repeats` in a later entry says how many more came within ten
+        minutes.
       parameters:
         - { name: unitId, in: query, schema: { type: string }, description: Defaults to the root. }
+        - { name: list, in: query, schema: { type: string, enum: [changes, signins, failed, views, edits, wipes] }, description: "Only this list. Without it, every entry." }
         - { name: before, in: query, schema: { type: string }, description: "The `next` of an earlier page." }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
@@ -607,13 +623,14 @@ paths:
                         at: { type: string, format: date-time }
                         action:
                           type: string
-                          description: "unit.create, unit.rename, unit.delete, member.add, member.role, member.remove, member.join, invite.create, invite.revoke, invite.accept, limit.set, share.create, share.remove"
+                          description: "unit.create, unit.rename, unit.delete, member.add, member.role, member.remove, member.join, invite.create, invite.revoke, invite.accept, limit.set, share.create, share.remove, session.start, access.denied, token.refused, share.view, record.create, record.update, record.remove, data.wipe"
                         unitId: { type: [string, "null"] }
                         unitName: { type: [string, "null"] }
                         actor: { $ref: "#/components/schemas/Person" }
                         target: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
                         detail: { type: object }
                   next: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /v1/shares:
     post:
@@ -683,7 +700,7 @@ paths:
                       version: { type: string }
                       updatedAt: { type: string }
                       data: { type: object }
-        "404": { description: "Not shared with you, or no longer there (code `gone`)." }
+        "404": { description: "Not shared with you, or no longer there or its owner left the organization (code `gone`)." }
     delete:
       tags: [Sharing]
       summary: Stop sharing (the owner, or Publishers and admins of the target unit)
@@ -703,7 +720,7 @@ paths:
           description: The image
           content:
             image/*: { schema: { type: string, format: binary } }
-        "404": { description: Not shared with you, or not used by the item. }
+        "404": { description: "Not shared with you, not used by the item, or its owner left the organization." }
 components:
   securitySchemes:
     bearer:

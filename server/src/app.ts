@@ -32,6 +32,8 @@ export type AppOptions = {
   orgSettings?: OrgSettings;
   /** Per-user limits where none is set in the organization. Null: no limit. */
   limitDefaults?: Limit;
+  /** For tests: how long the activity log counts repeats of one event together. */
+  activityWindowMs?: number;
   log?: (line: string) => void;
 };
 
@@ -76,6 +78,8 @@ export function createApp(options: AppOptions) {
     blobs: options.blobs,
     settings: options.orgSettings ?? ORG_OFF,
     defaults: options.limitDefaults ?? { maxBytes: null, maxRecords: null },
+    onLogError: (error) => log(`error activity log: ${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}`),
+    activityWindowMs: options.activityWindowMs,
   });
 
   function quotaError(what: string) {
@@ -107,9 +111,11 @@ export function createApp(options: AppOptions) {
   async function authenticate(request: IncomingMessage): Promise<Identity> {
     const header = request.headers.authorization ?? "";
     const match = /^Bearer\s+(\S+)$/i.exec(header);
-    if (!match) throw new HttpError(401, "Sign in required");
-    const identity = await options.verifier.verify(match[1]);
-    if (!identity) throw new HttpError(401, "Sign in required");
+    const identity = match ? await options.verifier.verify(match[1]) : null;
+    if (!identity) {
+      await features.onTokenRefused(match ? "invalid" : "missing");
+      throw new HttpError(401, "Sign in required");
+    }
     return identity;
   }
 
@@ -129,6 +135,15 @@ export function createApp(options: AppOptions) {
 
     if (parts[0] !== "v1") throw new HttpError(404, "Not found");
     const user = await authenticate(request);
+    try {
+      return await routeAs(user, request, response, url, method, parts);
+    } catch (error) {
+      if (error instanceof HttpError) await features.onRefused(user, method, parts, error);
+      throw error;
+    }
+  }
+
+  async function routeAs(user: Identity, request: IncomingMessage, response: ServerResponse, url: URL, method: string, parts: string[]): Promise<string> {
     await features.touch(user);
 
     // GET /v1/me
@@ -140,9 +155,10 @@ export function createApp(options: AppOptions) {
 
     // DELETE /v1/me/data (allowed outside the organization too: it is the user's own data)
     if (parts.length === 3 && parts[1] === "me" && parts[2] === "data" && method === "DELETE") {
+      const removed = await features.usageOf(user.userId);
       await options.records.removeAll(user.userId);
       await options.blobs.removeAll(user.userId);
-      await features.onAllDataRemoved(user.userId);
+      await features.onAllDataRemoved(user.userId, removed);
       send(response, 204);
       return "/v1/me/data";
     }
@@ -187,6 +203,7 @@ export function createApp(options: AppOptions) {
         const live = existing && !existing.deleted ? existing : null;
         await checkQuota(user, access, json.length - (live?.data?.length ?? 0), !live);
         const outcome = await options.records.put(user.userId, kind, id, json, baseVersion);
+        if (outcome.ok) await features.onRecordSaved(user.userId, kind, id, !live);
         if (outcome.ok) send(response, 200, { version: outcome.version, updatedAt: outcome.updatedAt });
         else send(response, 409, { error: "Version conflict", current: outcome.current ? recordJson(outcome.current) : null });
         return "/v1/records/:kind/:id";
@@ -237,7 +254,7 @@ export function createApp(options: AppOptions) {
     throw new HttpError(404, "Not found");
   }
 
-  return async function handle(request: IncomingMessage, response: ServerResponse) {
+  async function handle(request: IncomingMessage, response: ServerResponse) {
     const started = Date.now();
     const origin = request.headers.origin;
     const corsHeaders: Record<string, string> = { Vary: "Origin" };
@@ -279,5 +296,8 @@ export function createApp(options: AppOptions) {
       else response.destroy();
     }
     log(`${request.method} ${routeName} ${response.statusCode} ${Date.now() - started}ms`);
-  };
+  }
+
+  /** `flush` writes activity counts still waiting; call it before closing the database. */
+  return Object.assign(handle, { flush: () => features.flushActivity() });
 }

@@ -82,6 +82,9 @@ export type AuditEntry = {
   detail: Record<string, string | number | boolean | null>;
 };
 
+/** The activity log's separate lists. */
+export type ActivityList = "changes" | "signins" | "failed" | "views" | "edits" | "wipes";
+
 export type ShareKind = "template" | "document";
 export type ShareTarget = { type: "user" | "unit"; id: string };
 
@@ -166,9 +169,9 @@ export function createOrgClient(apiUrl: string, auth: AuthProvider) {
     searchPeople: async (query: string, scope: "members" | "all" = "members") =>
       (await call<{ users: Person[] }>(`/v1/org/users?q=${enc(query)}&scope=${scope}`, {}, "users")).users,
 
-    audit: (unitId: string, before?: string) =>
+    audit: (unitId: string, list: ActivityList, before?: string) =>
       call<{ entries: AuditEntry[]; next: string | null }>(
-        `/v1/org/audit?unitId=${enc(unitId)}&limit=50${before ? `&before=${enc(before)}` : ""}`,
+        `/v1/org/audit?unitId=${enc(unitId)}&list=${list}&limit=50${before ? `&before=${enc(before)}` : ""}`,
         {},
         "entries",
       ),

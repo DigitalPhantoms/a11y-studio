@@ -40,4 +40,5 @@ covered in [`docs/self-hosting.md`](../docs/self-hosting.md). Tests are in
 | `src/blobs/` | folder, S3 |
 | `src/org/policy.ts` | Who may do what in an organization, and which limit applies |
 | `src/org/routes.ts` | The organization and sharing API |
+| `src/org/activity.ts` | The activity log's lists, and counting repeated events |
 | `src/org/sql.ts` | The organization tables, for SQLite and PostgreSQL |

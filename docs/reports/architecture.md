@@ -81,11 +81,11 @@ A Node.js 22 service on the built-in `node:http` module, with no web framework. 
 | Component | Responsibility | Key files |
 | --- | --- | --- |
 | HTTP layer | Routing, CORS allow-list (no credentials), security headers, body size limits, quota checks, request log without tokens, ids or content | `server/src/app.ts`, `server/src/http.ts` |
-| Token verification | OIDC JWT (JWKS signature, issuer, audience, expiry, algorithm) or userinfo for opaque tokens; development sign-in refused in production | `server/src/auth.ts` |
+| Token verification | OIDC JWT (JWKS signature, issuer, audience, expiry, algorithm) or userinfo for opaque tokens (with Google, also that the token was issued to this app); development sign-in refused in production | `server/src/auth.ts` |
 | Configuration and registry | Reads environment, builds the chosen repositories; adapters load only when chosen | `server/src/config.ts`, `server/src/registry.ts` |
 | Record stores | Memory, SQLite (`node:sqlite`), PostgreSQL (`pg`), behind one contract | `server/src/repos/` |
 | Image stores | In the database, a folder, or S3-compatible storage (`@aws-sdk/client-s3`) | `server/src/blobs/` |
-| Organizations | Unit tree, roles, invitations, limits, sharing, activity log; every permission decision in one module | `server/src/org/policy.ts`, `server/src/org/routes.ts`, `server/src/org/sql.ts` |
+| Organizations | Unit tree, roles, invitations, limits, sharing, activity log; every permission decision in one module | `server/src/org/policy.ts`, `server/src/org/routes.ts`, `server/src/org/activity.ts`, `server/src/org/sql.ts` |
 
 ## 4. Data and storage
 
@@ -97,9 +97,9 @@ A Node.js 22 service on the built-in `node:http` module, with no web framework. 
 | Sign-in tokens | None | `localStorage`, prefix `a11y-studio-oidc.`, removed at sign-out |
 | Undo history | Memory only, discarded on leaving the page | Same |
 | PDFs opened for audit, generated PDFs, review reports | Memory and downloads only; never stored | Same |
-| Organization data (units, members, roles, invites, limits, shares, activity log) | None | API database, tables `a11y_org_*`; the activity log holds ids, never content or titles |
+| Organization data (units, members, roles, invites, limits, shares, activity log) | None | API database, tables `a11y_org_*`; the activity log holds ids, never content or titles, in separate lists for changes, sign-ins, failed attempts, views, edits and wipes |
 
-**Sync model.** Each record carries an opaque `version`; writes are conditional on `baseVersion` and a conflict returns `409` with the current record. The client pulls changes after a cursor, in commit order, with tombstones for removals. On conflict, an edit beats a removal, and otherwise the last device to sync wins (`app/lib/platform/sync.ts`).
+**Sync model.** Each record carries an opaque `version`; writes are conditional on `baseVersion` and a conflict returns `409` with the current record. The client pulls changes after a cursor, in commit order, with tombstones for removals. On conflict, an edit beats a removal, and otherwise the last device to sync wins (`app/lib/platform/sync.ts`). Once a day, on **Sync now**, at sign-out and after a refused write, the client compares the server's whole list with what it last agreed on, so a server restored from an older backup gets newer work back.
 
 ## 5. Key flows
 
@@ -206,7 +206,7 @@ Synced-only pages exist in every build but have nothing to show without a sync A
 | `app/lib/premade-templates/` | Ready-made templates | 6 | blocks, document-templates, form-templates, index, table-templates, types |
 | `app/lib/spreadsheet/` | CSV and XLSX import | 6 | csv, index, normalize, types, xlsx, zip |
 | `server/src/` | Reference API | 7 | app, auth, config, http, main, registry, types |
-| `server/src/org/` | Reference API: organizations | 4 | policy, routes, sql, types |
+| `server/src/org/` | Reference API: organizations | 5 | activity, policy, routes, sql, types |
 | `server/src/repos/` | Reference API: record stores | 3 | memory, postgres, sqlite |
 | `server/src/blobs/` | Reference API: image stores | 2 | fs, s3 |
 <!-- /generated:modules -->
@@ -216,7 +216,7 @@ Synced-only pages exist in every build but have nothing to show without a sync A
 From [`docs/api/openapi.yaml`](../api/openapi.yaml). The Organization and Sharing routes are optional for other backends: one that returns `org: null` from `GET /v1/me` hides them in the app.
 
 <!-- generated:api-endpoints -->
-Contract version 1.1.0, 32 operations.
+Contract version 1.2.0, 32 operations.
 
 | Method | Path | Area | Summary | Token |
 | --- | --- | --- | --- | --- |

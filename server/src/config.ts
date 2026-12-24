@@ -2,6 +2,7 @@
  * Server settings, from environment variables. Secrets (DATABASE_URL, S3
  * keys) are read here and stay on the server. See server/.env.example.
  */
+import { tokenInfoUrl } from "./auth.ts";
 import type { OrgSettings } from "./org/routes.ts";
 import type { Limit } from "./org/types.ts";
 
@@ -79,6 +80,15 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       tokenCheck: choice(env, "OIDC_TOKEN_CHECK", ["jwt", "userinfo"] as const, "jwt"),
       groupsClaim: env.A11Y_GROUPS_CLAIM?.trim() || "groups",
     };
+    if (auth.tokenCheck === "userinfo") {
+      const checkable = tokenInfoUrl(auth.issuer) !== null;
+      if (checkable && !auth.audience) {
+        throw new Error("OIDC_AUDIENCE is required with this issuer: set it to the app's client id, or tokens issued to other apps would be accepted.");
+      }
+      if (!checkable && auth.audience) {
+        throw new Error("OIDC_AUDIENCE can't be checked with OIDC_TOKEN_CHECK=userinfo and this issuer. Use jwt if its access tokens are JWTs; otherwise leave OIDC_AUDIENCE empty, and use an issuer that only your own apps are registered with.");
+      }
+    }
   }
 
   const dbKind = choice(env, "A11Y_DB", ["memory", "sqlite", "postgres"] as const, "sqlite");

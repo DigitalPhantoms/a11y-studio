@@ -7,7 +7,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { HttpError, readJson } from "../http.ts";
-import type { BlobRepository, Identity, RecordRepository } from "../types.ts";
+import type { BlobRepository, Identity, RecordKind, RecordRepository } from "../types.ts";
+import { ACTIVITY_LISTS, SESSION_GAP_MS, createActivityRecorder, isActivityList, newEntry, routePattern } from "./activity.ts";
 import { Access, UnitTree, childLevel, effectiveLimit, linkCanGrant } from "./policy.ts";
 import {
   ROLES,
@@ -86,8 +87,6 @@ function boundedInt(value: unknown, field: string, fallback: number | null, min:
 }
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-/** Sorts by time, so the activity log can page by id. */
-const auditId = () => `${Date.now().toString(36).padStart(10, "0")}-${randomUUID()}`;
 
 function titleOf(data: string | undefined) {
   if (!data) return "Untitled";
@@ -130,9 +129,18 @@ export function createOrgFeatures(options: {
   blobs: BlobRepository;
   settings: OrgSettings;
   defaults: Limit;
+  /** Told when an activity log entry can't be written. */
+  onLogError(error: unknown): void;
+  /** How long repeats of one event are counted together. */
+  activityWindowMs?: number;
 }) {
   const { org, records, blobs, settings, defaults } = options;
   const enabled = settings.enabled && org !== null;
+  const activity = createActivityRecorder({
+    append: (entry) => org!.appendAudit(entry),
+    onError: options.onLogError,
+    windowMs: options.activityWindowMs,
+  });
   const lastTouched = new Map<string, number>();
   let rootReady: Promise<Unit> | null = null;
 
@@ -166,7 +174,7 @@ export function createOrgFeatures(options: {
   }
 
   async function audit(actor: Identity, action: string, unitId: string | null, targetUserId: string | null, detail: AuditEntry["detail"] = {}) {
-    await org!.appendAudit({ id: auditId(), at: new Date().toISOString(), actorId: actor.userId, action, unitId, targetUserId, detail });
+    await org!.appendAudit(newEntry({ actorId: actor.userId, action, unitId, targetUserId, detail }));
   }
 
   async function limitFor(user: Identity, access?: Access | null): Promise<Limit> {
@@ -224,6 +232,10 @@ export function createOrgFeatures(options: {
     if (Date.now() - last < TOUCH_EVERY_MS) return;
     lastTouched.set(user.userId, Date.now());
     if (lastTouched.size > 50_000) lastTouched.clear();
+    const [before] = await org!.getUsers([user.userId]);
+    if (!before || Date.now() - Date.parse(before.lastSeenAt) > SESSION_GAP_MS) {
+      await activity.write({ actorId: user.userId, action: "session.start", unitId: null, targetUserId: null, detail: { first: !before } });
+    }
     await org!.touchUser(
       { userId: user.userId, name: user.name ?? null, email: user.email ?? null, emailVerified: Boolean(user.emailVerified) },
       new Date().toISOString(),
@@ -288,6 +300,11 @@ export function createOrgFeatures(options: {
     if (share.ownerId === user.userId) return true;
     if (share.target.type === "user") return share.target.id === user.userId;
     return access.reach().has(share.target.id) || access.canModerateUnit(share.target.id);
+  }
+
+  /** Is the owner still in the organization? Admins named in the settings are in it without a unit. */
+  async function ownerIsIn(ownerId: string, profile: UserProfile | undefined) {
+    return isNamedAdmin(profile ?? { userId: ownerId }) || (await org!.membershipsOfUser(ownerId)).length > 0;
   }
 
   async function sharedRecord(share: Share) {
@@ -585,7 +602,7 @@ export function createOrgFeatures(options: {
         return "/v1/org/users/:userId/limits";
       }
 
-      // GET /v1/org/audit?unitId=&before=&limit=
+      // GET /v1/org/audit?unitId=&list=&before=&limit=
       if (parts.length === 2 && parts[1] === "audit" && method === "GET") {
         const unitId = ctx.url.searchParams.get("unitId") ?? access.tree.root.id;
         await unitOr404(access, unitId);
@@ -593,9 +610,11 @@ export function createOrgFeatures(options: {
         const before = ctx.url.searchParams.get("before") ?? undefined;
         if (before !== undefined && !/^[0-9a-z]{10}-[0-9a-f-]{36}$/.test(before)) throw new HttpError(400, "Invalid cursor");
         const limit = Math.min(Math.max(Number(ctx.url.searchParams.get("limit") ?? 50) || 50, 1), 200);
+        const list = ctx.url.searchParams.get("list");
+        if (list !== null && !isActivityList(list)) throw new HttpError(400, "Unknown list");
         // Organization admins see everything, including limits set on people and personal shares.
         const unitIds = unitId === access.tree.root.id && access.canAdmin(unitId) ? null : access.tree.subtree(unitId).map((u) => u.id);
-        const entries = await org!.listAudit({ unitIds, before, limit });
+        const entries = await org!.listAudit({ unitIds, actions: list === null ? undefined : ACTIVITY_LISTS[list], before, limit });
         const people = new Map(
           (await org!.getUsers([...new Set(entries.flatMap((e) => [e.actorId, ...(e.targetUserId ? [e.targetUserId] : [])]))])).map((p) => [p.userId, p]),
         );
@@ -680,13 +699,9 @@ export function createOrgFeatures(options: {
         const unique = [...broadest.values()];
         const ownerIds = [...new Set(unique.map((s) => s.ownerId))];
         const owners = new Map((await org!.getUsers(ownerIds)).map((p) => [p.userId, p]));
-        // People who left the organization no longer share with it. Admins named in the settings are in it without a unit.
+        // People who left the organization no longer share with it.
         const stillMembers = new Set(
-          (
-            await Promise.all(
-              ownerIds.map(async (id) => (isNamedAdmin(owners.get(id) ?? { userId: id }) || (await org!.membershipsOfUser(id)).length > 0 ? id : null)),
-            )
-          ).filter(Boolean),
+          (await Promise.all(ownerIds.map(async (id) => ((await ownerIsIn(id, owners.get(id))) ? id : null)))).filter(Boolean),
         );
         const items = await Promise.all(
           unique
@@ -712,7 +727,9 @@ export function createOrgFeatures(options: {
 
       if (parts.length >= 2) {
         const share = await org!.getShare(text(parts[1], "id", RECORD_ID));
-        if (!share || !(await canSeeShare(access, user, share))) throw new HttpError(404, "Not found");
+        if (!share) throw new HttpError(404, "Not found");
+        // The same reply as for a share that doesn't exist; only the activity log tells them apart.
+        if (!(await canSeeShare(access, user, share))) throw new HttpError(404, "Not found", undefined, "not_shared");
 
         // DELETE /v1/shares/:id
         if (parts.length === 2 && method === "DELETE") {
@@ -724,12 +741,22 @@ export function createOrgFeatures(options: {
           return "/v1/shares/:id";
         }
 
-        const record = await sharedRecord(share);
+        // Below: reading the item or its images. Someone who left the organization no longer shares with it.
+        const [owner] = await org!.getUsers([share.ownerId]);
+        const record = share.ownerId === user.userId || (await ownerIsIn(share.ownerId, owner)) ? await sharedRecord(share) : null;
         if (!record) throw new HttpError(404, "This item is no longer shared", "gone");
 
         // GET /v1/shares/:id
         if (parts.length === 2 && method === "GET") {
-          const [owner] = await org!.getUsers([share.ownerId]);
+          if (share.ownerId !== user.userId) {
+            await activity.count({
+              actorId: user.userId,
+              action: "share.view",
+              unitId: share.target.type === "unit" ? share.target.id : null,
+              targetUserId: share.ownerId,
+              detail: { shareId: share.id, kind: share.kind, recordId: share.recordId },
+            });
+          }
           ctx.send(200, {
             id: share.id,
             kind: share.kind,
@@ -769,13 +796,38 @@ export function createOrgFeatures(options: {
     limitFor,
     usageOf,
     route,
+    /** A request without a usable token. There is no knowing who sent it. */
+    async onTokenRefused(reason: "missing" | "invalid") {
+      if (enabled) await activity.count({ actorId: "", action: "token.refused", unitId: null, targetUserId: null, detail: { reason } });
+    },
+    /** A signed-in person was refused something: a role they lack, an item not shared with them, a dead invitation. */
+    async onRefused(user: Identity, method: string, parts: string[], error: HttpError) {
+      const reason = error.denied ?? (error.status === 403 || error.code === "invite_invalid" ? (error.code ?? "forbidden") : null);
+      if (!enabled || !reason) return;
+      await activity.count({
+        actorId: user.userId,
+        action: "access.denied",
+        unitId: null,
+        targetUserId: null,
+        detail: { reason, route: `${method} ${routePattern(parts)}` },
+      });
+    },
+    async onRecordSaved(userId: string, kind: RecordKind, recordId: string, created: boolean) {
+      if (!enabled) return;
+      await activity.count({ actorId: userId, action: created ? "record.create" : "record.update", unitId: null, targetUserId: null, detail: { kind, recordId } });
+    },
+    /** Writes the counts still waiting, before the server stops. */
+    flushActivity: () => activity.flush(),
     /** A record was removed: what was shared of it goes too. */
     async onRecordRemoved(userId: string, kind: string, id: string) {
+      if (enabled) await activity.count({ actorId: userId, action: "record.remove", unitId: null, targetUserId: null, detail: { kind, recordId: id } });
       if (enabled && (SHAREABLE_KINDS as readonly string[]).includes(kind)) await org!.deleteSharesOfRecord(userId, kind as ShareableKind, id);
     },
     /** DELETE /v1/me/data: what the user shared goes with their data. Memberships stay. */
-    async onAllDataRemoved(userId: string) {
-      if (enabled) await org!.deleteSharesOfOwner(userId);
+    async onAllDataRemoved(userId: string, removed: { records: number; bytes: number }) {
+      if (!enabled) return;
+      await activity.write({ actorId: userId, action: "data.wipe", unitId: null, targetUserId: null, detail: { ...removed } });
+      await org!.deleteSharesOfOwner(userId);
     },
   };
 }

@@ -87,7 +87,7 @@ export type AuditEntry = {
   id: string;
   at: string;
   actorId: string;
-  /** Such as unit.create, member.role, invite.accept, share.create. */
+  /** Such as unit.create, member.role, share.create. ./activity.ts lists them all. */
   action: string;
   unitId: string | null;
   targetUserId: string | null;
@@ -144,8 +144,8 @@ export interface OrgRepository {
   setLimit(scope: LimitScope, limit: Limit): Promise<void>;
 
   appendAudit(entry: AuditEntry): Promise<void>;
-  /** Newest first. With unitIds, only entries about those units. */
-  listAudit(options: { unitIds: string[] | null; before?: string; limit: number }): Promise<AuditEntry[]>;
+  /** Newest first. With unitIds, only entries about those units; with actions, only those actions. */
+  listAudit(options: { unitIds: string[] | null; actions?: readonly string[]; before?: string; limit: number }): Promise<AuditEntry[]>;
 
   close(): Promise<void>;
 }

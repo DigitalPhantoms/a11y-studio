@@ -210,8 +210,16 @@ export default function PrivacyPolicy() {
                 </li>
                 <li>
                   An activity log records changes to units, members, roles,
-                  invitations, limits and shares: who made them and when, never
-                  your content or titles.
+                  invitations, limits and shares, and who opens an item shared
+                  with a unit. Admins of the units involved can see it.
+                </li>
+                <li>
+                  Admins of the whole organization also see when you sign in or
+                  come back, requests the server refused, when you open an item
+                  shared with you, when you create, change or remove a
+                  template, document or draft (your private ones too), and when
+                  you wipe your data. The log lists items by an id, never by
+                  their title or content, and is kept after you wipe your data.
                 </li>
               </ul>
               <p>

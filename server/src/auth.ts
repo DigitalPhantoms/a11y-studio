@@ -8,7 +8,10 @@
  *   Authentik, Zitadel, Cognito, and most others.
  * - oidc + userinfo: for providers whose access tokens are opaque (Google, for
  *   example), the token is checked by calling the provider's userinfo
- *   endpoint. Results are cached for a minute, by a hash of the token.
+ *   endpoint. Results are cached for a minute, by a hash of the token. A
+ *   userinfo reply doesn't say which app the token was issued to, so with
+ *   Google its tokeninfo endpoint is asked too, and a token issued to any app
+ *   but OIDC_AUDIENCE is refused.
  * - dev: accepts `dev:<name>`, as the user `dev:<name>` with the verified
  *   email `<name>@example.com`. Refused at startup when NODE_ENV=production.
  *
@@ -58,6 +61,9 @@ async function discover(issuer: string, fetchImpl: typeof fetch) {
 }
 
 export function createJwtVerifier(settings: OidcVerifierSettings): TokenVerifier {
+  // Some providers' issuer ends in a slash (Auth0, Authentik) and the token's
+  // must match exactly. Both spellings name the same provider and keys.
+  const bareIssuer = settings.issuer.replace(/\/+$/, "");
   const fetchImpl = settings.fetchImpl ?? fetch;
   let keys: Promise<JWTVerifyGetKey> | null = settings.keys ? Promise.resolve(settings.keys) : null;
   const getKeys = () => {
@@ -76,7 +82,7 @@ export function createJwtVerifier(settings: OidcVerifierSettings): TokenVerifier
     async verify(token) {
       try {
         const { payload } = await jwtVerify(token, await getKeys(), {
-          issuer: settings.issuer,
+          issuer: [bareIssuer, `${bareIssuer}/`],
           audience: settings.audience || undefined,
           algorithms: ALGORITHMS,
           clockTolerance: 30,
@@ -89,10 +95,33 @@ export function createJwtVerifier(settings: OidcVerifierSettings): TokenVerifier
   };
 }
 
-export function createUserinfoVerifier(settings: { issuer: string; groupsClaim?: string; fetchImpl?: typeof fetch }): TokenVerifier {
+const GOOGLE_ISSUER = "https://accounts.google.com";
+const GOOGLE_TOKENINFO = "https://oauth2.googleapis.com/tokeninfo";
+
+/** The endpoint that says which app an opaque token was issued to, for providers known to have one. */
+export function tokenInfoUrl(issuer: string): string | null {
+  return issuer.replace(/\/+$/, "") === GOOGLE_ISSUER ? GOOGLE_TOKENINFO : null;
+}
+
+export function createUserinfoVerifier(settings: {
+  issuer: string;
+  audience?: string;
+  groupsClaim?: string;
+  fetchImpl?: typeof fetch;
+}): TokenVerifier {
   const fetchImpl = settings.fetchImpl ?? fetch;
   let endpoint: Promise<string> | null = null;
   const cache = new Map<string, { identity: Identity | null; expires: number }>();
+  const tokenInfo = tokenInfoUrl(settings.issuer);
+
+  /** Was the token issued to this app, for this person? */
+  async function issuedToUs(token: string, userId: string) {
+    if (!tokenInfo) return !settings.audience; // readServerConfig refuses an audience that can't be checked.
+    const response = await fetchImpl(tokenInfo, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return false;
+    const info = (await response.json()) as { aud?: unknown; sub?: unknown };
+    return Boolean(settings.audience) && info.aud === settings.audience && info.sub === userId;
+  }
 
   return {
     async verify(token) {
@@ -109,6 +138,7 @@ export function createUserinfoVerifier(settings: { issuer: string; groupsClaim?:
         const response = await fetchImpl(await endpoint, { headers: { Authorization: `Bearer ${token}` } });
         if (response.ok) {
           identity = identityFrom((await response.json()) as Record<string, unknown>, settings.groupsClaim ?? "groups");
+          if (identity && !(await issuedToUs(token, identity.userId))) identity = null;
         }
       } catch {
         endpoint = null;
