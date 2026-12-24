@@ -41,10 +41,12 @@ beforeAll(async () => {
 
 function createRemote() {
   let seq = 0;
-  const rows = new Map<string, RemoteRecord & { seq: number }>();
+  let clock = 0; // Server time only moves forward, even when a backup takes `seq` back.
+  let rows = new Map<string, RemoteRecord & { seq: number }>();
   const write = (kind: RecordKind, id: string, data: unknown, deleted: boolean) => {
     seq += 1;
-    const row = { kind, id, version: String(seq), updatedAt: new Date(seq * 1000).toISOString(), seq, ...(deleted ? { deleted: true } : { data: structuredClone(data) }) };
+    clock += 1000;
+    const row = { kind, id, version: String(seq), updatedAt: new Date(clock).toISOString(), seq, ...(deleted ? { deleted: true } : { data: structuredClone(data) }) };
     rows.set(`${kind}:${id}`, row);
     return { ok: true as const, version: row.version, updatedAt: row.updatedAt };
   };
@@ -71,7 +73,20 @@ function createRemote() {
       for (const row of [...rows.values()]) if (!row.deleted) write(row.kind, row.id, undefined, true);
     },
   };
-  return { remote, rows };
+  return {
+    remote,
+    get rows() {
+      return rows;
+    },
+    /** Takes a backup; call the result to restore it. */
+    backup() {
+      const saved = { seq, rows: structuredClone(rows) };
+      return () => {
+        seq = saved.seq;
+        rows = structuredClone(saved.rows);
+      };
+    },
+  };
 }
 
 function createAssetStore() {
@@ -238,6 +253,74 @@ describe("sync engine", () => {
     await bob.syncNow();
     expect(cleared).toBe(true);
     expect(otherRemote.rows.has("template:private")).toBe(false);
+  });
+
+  it("puts newer work back after the server is restored from an older backup", async () => {
+    const a = new Device(remote.remote, assets.inlineAssets);
+    const b = new Device(remote.remote, assets.inlineAssets);
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "One")] });
+    await a.sync();
+    const restore = remote.backup();
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "One, after the backup"), template("t2", "Two, after the backup")] });
+    await a.sync();
+    await b.sync();
+    restore();
+
+    a.use();
+    await a.engine.syncNow({ full: true });
+    expect(remote.rows.get("template:t1")?.data).toEqual(template("t1", "One, after the backup"));
+    expect(remote.rows.get("template:t2")?.data).toEqual(template("t2", "Two, after the backup"));
+    b.use();
+    await b.engine.syncNow({ full: true });
+    for (const device of [a, b]) {
+      expect(device.library()?.templates.map((item) => item.title).sort()).toEqual(["One, after the backup", "Two, after the backup"]);
+    }
+  });
+
+  it("notices a restored server by itself when an edit is refused, and saves the edit", async () => {
+    const a = new Device(remote.remote, assets.inlineAssets);
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "One")] });
+    await a.sync();
+    const restore = remote.backup();
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "Second")] });
+    await a.sync();
+    restore();
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "Third")] });
+    await a.sync();
+    expect(remote.rows.get("template:t1")?.data).toEqual(template("t1", "Third"));
+  });
+
+  it("isn't fooled when a restored server gives an old version number to a new write", async () => {
+    const a = new Device(remote.remote, assets.inlineAssets);
+    const b = new Device(remote.remote, assets.inlineAssets);
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "One")] });
+    await a.sync();
+    await b.sync();
+    const restore = remote.backup();
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "Lost version")] });
+    await a.sync();
+    const reused = remote.rows.get("template:t1")?.version;
+    restore();
+    b.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "Newest")] });
+    await b.sync();
+    expect(remote.rows.get("template:t1")?.version).toBe(reused);
+    a.use();
+    await a.engine.syncNow({ full: true });
+    expect(a.library()?.templates[0].title).toBe("Newest");
+    expect(remote.rows.get("template:t1")?.data).toEqual(template("t1", "Newest"));
+  });
+
+  it("a full check doesn't rewrite anything when nothing is wrong", async () => {
+    const a = new Device(remote.remote, assets.inlineAssets);
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "One"), template("t2", "Two")] });
+    await a.sync();
+    a.setLibrary({ draft: template("draft", "Draft"), templates: [template("t1", "One")] });
+    await a.sync();
+    const before = [...remote.rows.values()].map((row) => row.version);
+    a.use();
+    await a.engine.syncNow({ full: true });
+    expect([...remote.rows.values()].map((row) => row.version)).toEqual(before);
+    expect(a.library()?.templates.map((item) => item.id)).toEqual(["t1"]);
   });
 
   it("removes everything on other devices after the account's data is deleted", async () => {

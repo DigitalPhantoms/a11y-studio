@@ -121,6 +121,8 @@ function load(): Promise<Loaded> {
           flushLocal: flushPendingDocumentDrafts,
           // Another account's work is in this browser: don't upload it here.
           onOtherUserData: clearCache,
+          // The restored server may lack images too: upload them again with their records.
+          onServerRestored: () => assetCodec.forget(),
         }),
     };
   })();
@@ -257,7 +259,8 @@ export class UnsyncedChangesError extends Error {
 export async function signOut({ discardUnsynced = false } = {}) {
   const { auth } = await load();
   if (engine) {
-    await engine.syncNow();
+    // The browser's copy is about to go: make sure the server really has everything.
+    await engine.syncNow({ full: true });
     if (engine.getStatus().state !== "synced" && !discardUnsynced) throw new UnsyncedChangesError();
   }
   stopEngine();
@@ -266,9 +269,9 @@ export async function signOut({ discardUnsynced = false } = {}) {
   await auth.signOut();
 }
 
-/** Syncs now. Resolves when done; the outcome is in the snapshot. */
+/** Syncs now, checking everything on the server. Resolves when done; the outcome is in the snapshot. */
 export async function syncNow() {
-  await engine?.syncNow();
+  await engine?.syncNow({ full: true });
 }
 
 /**

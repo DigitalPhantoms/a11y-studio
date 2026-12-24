@@ -11,6 +11,11 @@
  * matches its base is applied here. When both changed:
  * - an edit beats a removal, on either side, so nothing typed is lost;
  * - otherwise this device's copy is pushed over the server's (last writer wins).
+ *
+ * A server restored from a backup is missing its newest writes, and its change
+ * list can't say so. So once a day, on "Sync now", and whenever a write is
+ * refused, the engine compares the server's whole list with what it last
+ * agreed on. Anything missing there, or older than agreed, is pushed again.
  */
 import { CACHE_KEYS, applyExternalChange, onLocalWrite, readCache, writeCache, SYNCED_KEYS, type CacheKey } from "./local-cache";
 import { CODECS, isRecordKind, recordKey, type CacheCodec, type LocalRecord } from "./codecs";
@@ -20,11 +25,15 @@ type BaseEntry = {
   version: string;
   /** Hash of the content both sides had; null when the server holds a removal. */
   hash: string | null;
+  /** Server time of that version. A restored server can reuse a version, but its clock doesn't go back. */
+  at?: string;
 };
 
 type SyncState = {
   userId: string;
   cursor?: string;
+  /** When the server's whole list was last compared with `base`. */
+  checkedAt?: string;
   base: Record<string, BaseEntry>;
 };
 
@@ -54,6 +63,18 @@ export function contentHash(data: unknown) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+const FULL_CHECK_MS = 24 * 60 * 60_000;
+
+/** The very version last agreed on, not a later write that was given its number. */
+function sameVersion(base: BaseEntry | undefined, record: RemoteRecord) {
+  return base?.version === record.version && (base.at === undefined || Date.parse(base.at) === Date.parse(record.updatedAt));
+}
+
+/** The server holds an older copy than one it had already accepted: it was restored from a backup. */
+function wentBack(base: BaseEntry | undefined, record: RemoteRecord) {
+  return base?.at !== undefined && Date.parse(record.updatedAt) < Date.parse(base.at);
+}
+
 function readState(userId: string): { state: SyncState; otherUser: boolean } {
   let stored: unknown;
   try {
@@ -80,6 +101,8 @@ export type SyncEngineOptions = {
   flushLocal?: () => void;
   /** Called once, before the first sync, when the cache holds another user's work. */
   onOtherUserData?: () => void;
+  /** Called when the server turns out to have lost writes, so images may be missing there too. */
+  onServerRestored?: () => void;
   /** Milliseconds to wait after a local change before pushing. */
   pushDelayMs?: number;
   /** Milliseconds between pulls while the page is open. 0 turns polling off. */
@@ -92,6 +115,8 @@ export class SyncEngine {
   private listeners = new Set<() => void>();
   private running: Promise<void> | null = null;
   private again = false;
+  private checkAll = false;
+  private refused = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private poll: ReturnType<typeof setInterval> | undefined;
   private stops: (() => void)[] = [];
@@ -152,8 +177,12 @@ export class SyncEngine {
     await this.running;
   }
 
-  /** Pulls and pushes now. Resolves when the cache and the server agree, or on error. */
-  syncNow(): Promise<void> {
+  /**
+   * Pulls and pushes now. Resolves when the cache and the server agree, or on
+   * error. `full` also compares the server's whole list (see the top).
+   */
+  syncNow({ full = false } = {}): Promise<void> {
+    if (full) this.checkAll = true;
     if (this.running) {
       this.again = true;
       return this.running;
@@ -166,6 +195,7 @@ export class SyncEngine {
           await this.round();
           rounds += 1;
         } while (this.again && !this.stopped && rounds < 4);
+        if (this.refused) throw new Error("Some changes could not be saved to the server yet. They are kept in this browser.");
         this.setStatus({ state: "synced", lastSyncedAt: new Date().toISOString() });
       } catch (error) {
         this.setStatus(this.statusFor(error));
@@ -213,8 +243,10 @@ export class SyncEngine {
   private async pull() {
     // All pages first, so related records (the builder draft and the
     // templates) arrive in the cache together.
+    const checked = this.state.checkedAt === undefined ? NaN : Date.parse(this.state.checkedAt);
+    const full = this.checkAll || !(Math.abs(Date.now() - checked) < FULL_CHECK_MS);
     const changes = new Map<string, RemoteRecord>();
-    let cursor = this.state.cursor;
+    let cursor = full ? undefined : this.state.cursor;
     for (;;) {
       const page = await this.options.remote.changes(cursor);
       for (const record of page.records) {
@@ -229,11 +261,23 @@ export class SyncEngine {
     const inlined = new Map<string, unknown>();
     for (const [key, record] of changes) {
       if (record.deleted) continue;
-      if (this.state.base[key]?.version === record.version) continue;
+      if (sameVersion(this.state.base[key], record)) continue;
       inlined.set(key, await this.options.assets.inline(record.data));
     }
 
+    let restored = [...changes].some(([key, record]) => wentBack(this.state.base[key], record));
     for (const codec of CODECS) this.applyPulled(codec, changes, inlined);
+    if (full) {
+      // Removed records are listed too, so one that isn't there at all was lost: push it as new.
+      for (const key of Object.keys(this.state.base)) {
+        if (changes.has(key)) continue;
+        delete this.state.base[key];
+        restored = true;
+      }
+      this.state.checkedAt = new Date().toISOString();
+      this.checkAll = false;
+    }
+    if (restored) this.options.onServerRestored?.();
     this.state.cursor = cursor;
     this.saveState();
   }
@@ -249,19 +293,23 @@ export class SyncEngine {
     const removals: LocalRecord[] = [];
     for (const [key, record] of relevant) {
       const base = this.state.base[key];
-      if (base?.version === record.version) continue;
+      if (base && sameVersion(base, record)) {
+        base.at = record.updatedAt;
+        continue;
+      }
+      const at = record.updatedAt;
       const mine = local.get(key);
       const mineHash = mine ? contentHash(mine.data) : null;
       const changedHere = mine ? !base || base.hash !== mineHash : Boolean(base && base.hash !== null);
 
       if (record.deleted) {
         if (!mine) delete this.state.base[key];
-        else if (!changedHere) {
+        else if (!changedHere && !wentBack(base, record)) {
           removals.push(mine);
           delete this.state.base[key];
         } else {
           // Edited here, removed there: keep the edit; the push writes it back.
-          this.state.base[key] = { version: record.version, hash: null };
+          this.state.base[key] = { version: record.version, hash: null, at };
         }
         continue;
       }
@@ -269,14 +317,17 @@ export class SyncEngine {
       const data = inlined.get(key);
       const theirHash = contentHash(data);
       if (mine && mineHash === theirHash) {
-        this.state.base[key] = { version: record.version, hash: theirHash };
+        this.state.base[key] = { version: record.version, hash: theirHash, at };
+      } else if (wentBack(base, record)) {
+        // Theirs is an old copy from a backup: the push writes this device's copy, or its removal, over it.
+        this.state.base[key] = { version: record.version, hash: theirHash, at };
       } else if (!changedHere || !mine) {
         // Not changed here, or removed here but edited there: take theirs.
         upserts.push({ kind: record.kind, id: record.id, data });
-        this.state.base[key] = { version: record.version, hash: theirHash };
+        this.state.base[key] = { version: record.version, hash: theirHash, at };
       } else {
         // Both edited: keep this device's copy; the push writes it over theirs.
-        this.state.base[key] = { version: record.version, hash: base?.hash ?? null };
+        this.state.base[key] = { version: record.version, hash: base?.hash ?? null, at };
       }
     }
     if (upserts.length > 0 || removals.length > 0) {
@@ -287,6 +338,13 @@ export class SyncEngine {
   }
 
   private async push() {
+    this.refused = false;
+    // Someone else wrote in between, or the server was restored: compare everything, then try again.
+    const refuse = () => {
+      this.refused = true;
+      this.checkAll = true;
+      this.again = true;
+    };
     for (const codec of CODECS) {
       const local = codec.split(readCache(codec.key));
       if (!local) continue;
@@ -303,8 +361,8 @@ export class SyncEngine {
           if (base && base.hash === hash) continue;
           const data = await this.options.assets.extract(mine.data);
           const result = await this.options.remote.put(mine.kind, mine.id, data, base?.version ?? null);
-          if (result.ok) this.state.base[key] = { version: result.version, hash };
-          else this.again = true;
+          if (result.ok) this.state.base[key] = { version: result.version, hash, at: result.updatedAt };
+          else refuse();
         } else if (base) {
           if (base.hash === null) {
             delete this.state.base[key];
@@ -313,7 +371,7 @@ export class SyncEngine {
             if (!isRecordKind(kind)) continue;
             const result = await this.options.remote.remove(kind, rest.join(":"), base.version);
             if (result.ok) delete this.state.base[key];
-            else this.again = true;
+            else refuse();
           }
         }
         this.saveState();
