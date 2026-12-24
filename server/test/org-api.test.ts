@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, type AppOptions } from "../src/app.ts";
 import { createDevVerifier } from "../src/auth.ts";
 import { readServerConfig } from "../src/config.ts";
+import { newEntry } from "../src/org/activity.ts";
 import { createPostgresOrgDriver, createSqlOrgRepository, createSqliteOrgDriver } from "../src/org/sql.ts";
 import { createMemoryBlobs, createMemoryRecords } from "../src/repos/memory.ts";
 import { openPostgres } from "../src/repos/postgres.ts";
@@ -483,6 +484,14 @@ describe("the activity log's separate lists", () => {
       (await api.call(who, "GET", `/v1/org/audit?limit=200&unitId=${unitId}&list=${name}`)).json.entries as Entry[];
     return { api, org, rootId, unit, list, logs };
   }
+
+  it("keeps entries made in the same millisecond in order", () => {
+    const event = { actorId: "dev:boss", action: "unit.create", unitId: null, targetUserId: null, detail: {} } as const;
+    const ids = Array.from({ length: 200 }, () => newEntry(event).id);
+    expect([...ids].sort()).toEqual(ids);
+    // The format the log's paging cursor accepts.
+    expect(ids[0]).toMatch(/^[0-9a-z]{10}-[0-9a-f-]{36}$/);
+  });
 
   it("records sign-ins, once per visit, and again after time away", async () => {
     const { api, org, list } = await setUp();

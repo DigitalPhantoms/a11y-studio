@@ -39,10 +39,16 @@ const MAX_OPEN = 10_000;
 
 export type ActivityEvent = Omit<AuditEntry, "id" | "at">;
 
-/** Sorts by time, so the log can page by id. */
+let lastIdTime = 0;
+
+/**
+ * Sorts by time, so the log can page by id. Entries made in the same
+ * millisecond get increasing times in their ids, so they stay in order.
+ */
 export function newEntry(event: ActivityEvent): AuditEntry {
   const now = Date.now();
-  return { ...event, id: `${now.toString(36).padStart(10, "0")}-${randomUUID()}`, at: new Date(now).toISOString() };
+  lastIdTime = Math.max(now, lastIdTime + 1);
+  return { ...event, id: `${lastIdTime.toString(36).padStart(10, "0")}-${randomUUID()}`, at: new Date(now).toISOString() };
 }
 
 // Path words that are part of a route. Anything else is an id, or made up by the caller.
