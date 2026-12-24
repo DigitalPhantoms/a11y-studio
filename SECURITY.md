@@ -15,15 +15,15 @@ Include what you found, steps to reproduce it, and the impact you expect.
 
 ## What to expect
 
-| Step | Target |
-| --- | --- |
-| Acknowledge the report | 3 business days |
-| Assess severity and confirm or decline | 10 business days |
-| Fix critical and high severity issues | 30 days |
-| Fix medium and low severity issues | 90 days |
+A11y Studio is maintained as time allows. Reports are read and fixes are made
+when possible, with no promised response or fix times. The software is provided
+as it is, without warranty (see [LICENSE](LICENSE)).
 
-We will tell you when the issue is fixed and, if you want, credit you in the
-advisory.
+If you want, you will be credited in the advisory when an issue is fixed.
+
+If you host A11y Studio, you are responsible for your deployment: its hosting,
+sign-in, database, storage, backups, monitoring and updates. If you need fixes
+by a set time, plan to make them yourself; the source code and license allow it.
 
 ## Scope
 

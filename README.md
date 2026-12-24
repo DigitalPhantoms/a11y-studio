@@ -17,7 +17,7 @@ By default A11y Studio is a static site: work stays in each visitor's browser, P
 | [API contract](docs/api/openapi.yaml) | OpenAPI 3.1 description of the sync API (v1.2.0) | Source of truth |
 | [SOC 2 readiness](docs/compliance/soc2.md) | Controls, evidence, and the CSP rationale | Maintained by hand |
 | [Accessibility conformance](docs/compliance/accessibility-conformance.md) | WCAG 2.2 AA and ATAG 2.0 AA for the app's own interface | Maintained by hand |
-| [Security policy](SECURITY.md) | How to report a vulnerability, and response targets | Maintained by hand |
+| [Security policy](SECURITY.md) | How to report a vulnerability, and what to expect | Maintained by hand |
 | [Contributing](CONTRIBUTING.md) | Setup, checks, tests, and the rules every change follows | Maintained by hand |
 <!-- /generated:readme-reports -->
 
