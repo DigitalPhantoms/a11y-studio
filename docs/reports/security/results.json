@@ -1,6 +1,6 @@
 {
-  "scannedAt": "2026-12-23T19:12:51.401Z",
-  "commit": "2ebf90e",
+  "scannedAt": "2026-12-24T17:56:17.059Z",
+  "commit": "55b23c3",
   "mode": "full",
   "tools": [
     {
@@ -10,8 +10,8 @@
       "target": "Source code (p/owasp-top-ten, p/typescript, p/javascript, p/react, p/nodejs, p/secrets, p/dockerfile)",
       "findings": [],
       "errors": 4,
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     },
     {
@@ -20,8 +20,8 @@
       "version": "v8.30.1",
       "target": "Every commit in the git history",
       "findings": [],
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     },
     {
@@ -30,8 +30,8 @@
       "version": "10.9.2",
       "target": "package-lock.json, 566 packages",
       "findings": [],
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     },
     {
@@ -40,8 +40,8 @@
       "version": "10.9.2",
       "target": "server/package-lock.json, 45 packages",
       "findings": [],
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     },
     {
@@ -105,7 +105,7 @@
           "title": "Information Disclosure - Information in Browser localStorage",
           "severity": "info",
           "confidence": "3",
-          "location": "8 URLs, e.g. /",
+          "location": "7 URLs, e.g. /",
           "cwe": [
             "CWE-359"
           ]
@@ -129,14 +129,14 @@
           "title": "Storable and Cacheable Content",
           "severity": "info",
           "confidence": "2",
-          "location": "4 URLs, e.g. /_next/static/chunks/1b69b271h5em3.js",
+          "location": "5 URLs, e.g. /",
           "cwe": [
             "CWE-524"
           ]
         }
       ],
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     },
     {
@@ -176,7 +176,7 @@
           "title": "HTTP Only Site",
           "severity": "medium",
           "confidence": "2",
-          "location": "1 URL, e.g. /?_rsc=1if2v",
+          "location": "1 URL, e.g. /?_rsc=1a8dp",
           "cwe": [
             "CWE-311"
           ]
@@ -212,7 +212,7 @@
           "title": "Information Disclosure - Information in Browser localStorage",
           "severity": "info",
           "confidence": "3",
-          "location": "12 URLs, e.g. /",
+          "location": "10 URLs, e.g. /",
           "cwe": [
             "CWE-359"
           ]
@@ -254,8 +254,8 @@
           ]
         }
       ],
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     },
     {
@@ -271,7 +271,7 @@
           "title": "A Client Error response code was returned by the server",
           "severity": "info",
           "confidence": "3",
-          "location": "51 URLs, e.g. /v1/org/invites/inviteId",
+          "location": "50 URLs, e.g. /v1/org/invites/inviteId",
           "cwe": [
             "CWE-388"
           ]
@@ -283,7 +283,7 @@
           "title": "Non-Storable Content",
           "severity": "info",
           "confidence": "2",
-          "location": "5 URLs, e.g. /healthz",
+          "location": "5 URLs, e.g. /v1/me/data",
           "cwe": [
             "CWE-524"
           ]
@@ -299,8 +299,8 @@
           "cwe": []
         }
       ],
-      "scannedAt": "2026-12-23T19:12:51.402Z",
-      "commit": "2ebf90e",
+      "scannedAt": "2026-12-24T17:56:17.060Z",
+      "commit": "55b23c3",
       "mode": "full"
     }
   ]
