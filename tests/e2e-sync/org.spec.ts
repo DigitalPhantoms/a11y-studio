@@ -87,6 +87,17 @@ test("an admin organizes people, a member shares a template, and the recipient c
   await expect(tab("Add people")).toHaveAttribute("aria-selected", "true");
   await tab("Members").click();
   await expect(admin.getByRole("table", { name: "Members of Web" }).getByRole("rowheader", { name: /bob/ })).toBeVisible();
+
+  // Search narrows the list by name or email, and stays put when someone's details are opened.
+  const memberSearch = admin.getByRole("searchbox", { name: "Search members" });
+  const memberTable = admin.getByRole("table", { name: "Members of Web" });
+  await memberSearch.fill("nobody-here");
+  await expect(admin.getByText("No members match your search.")).toBeVisible();
+  await expect(memberTable).toBeHidden();
+  await expectAccessible(admin);
+  await memberSearch.fill("BOB@example");
+  await expect(memberTable.getByRole("rowheader")).toHaveText([/bob/]);
+  await expect(admin.getByRole("search", { name: "Search members" }).getByRole("status")).toHaveText("Showing 1 of 1.");
   await admin.getByRole("button", { name: "Details for bob" }).click();
   await expect(admin.getByRole("heading", { level: 3, name: "bob" })).toBeFocused();
   await admin.getByRole("button", { name: "Back to members" }).click();
@@ -201,6 +212,14 @@ test("an admin organizes people, a member shares a template, and the recipient c
   // The members list says that admins can also come from the server's settings.
   await admin.getByRole("tab", { name: "Members" }).click();
   await expect(admin.getByText(/may not show every Org Admin/)).toBeVisible();
+
+  // From the top, search finds one person among everyone, in the units inside too.
+  await admin.getByLabel(/Include members of the units inside it/).check();
+  await expect(admin.getByRole("button", { name: /^Details for alice/ }).first()).toBeVisible();
+  await admin.getByRole("searchbox", { name: "Search members" }).fill("bob");
+  await expect(admin.getByRole("button", { name: /^Details for bob/ }).first()).toBeVisible();
+  await expect(admin.getByRole("button", { name: /^Details for alice/ })).toHaveCount(0);
+  await expectAccessible(admin);
 
   await Promise.all([adminContext.close(), aliceContext.close(), bobContext.close()]);
 });

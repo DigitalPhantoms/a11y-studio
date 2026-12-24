@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { formatBytes, formatDateTime } from "../../lib/format";
+import { matchesQuery } from "../../lib/library-filter";
 import type { AccountInfo, ActivityList, AuditEntry, Limit, OrgMember, OrgUnit, Role } from "../../lib/platform/adapters/org-http";
 import { getOrgClient, refreshAccount } from "../../lib/platform/runtime";
 import ConfirmAction from "../confirm-action";
@@ -496,6 +497,8 @@ function MembersSection({
 }) {
   const [subtree, setSubtree] = useState(false);
   const [chosen, setChosen] = useState<OrgMember | null>(null);
+  const [query, setQuery] = useState("");
+  const searchId = useId();
   const members = useLoad(`members:${unit.id}:${subtree}`, async () => (await getOrgClient()).members(unit.id, subtree));
   const toggleId = useId();
   const detailsButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -524,6 +527,10 @@ function MembersSection({
     );
   }
 
+  const everyone = members.data ?? [];
+  const found = everyone.filter((member) => matchesQuery(query, [member.name ?? "", member.email ?? "", member.name || member.email ? "" : member.userId]));
+  const searching = query.trim() !== "";
+
   return (
     <Section
       title={`Members of ${unit.name}`}
@@ -547,11 +554,42 @@ function MembersSection({
           members of the units inside it
         </label>
       )}
+      {everyone.length > 0 && (
+        <form className="library-search" role="search" aria-label="Search members" onSubmit={(event) => event.preventDefault()}>
+          <div className="library-search-field">
+            <label className="field-label" htmlFor={searchId}>
+              Search members
+            </label>
+            <input
+              id={searchId}
+              className="text-input"
+              type="search"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-describedby={`${searchId}-hint`}
+            />
+            <p className="field-hint" id={`${searchId}-hint`}>
+              Type part of a name or email address.
+            </p>
+          </div>
+          <div className="library-search-summary">
+            <p className="library-search-status" role="status">
+              {searching ? `Showing ${found.length} of ${everyone.length}.` : ""}
+            </p>
+          </div>
+        </form>
+      )}
       {members.error && <p className="settings-status" data-problem>{members.error}</p>}
       {!members.data ? (
         <p>Loading…</p>
       ) : members.data.length === 0 ? (
         <p>No members yet. Choose Add people to bring someone in.</p>
+      ) : found.length === 0 ? (
+        <p>
+          No members match your search.
+          {hasChildren && !subtree && " To search the units inside this one too, choose “Include members of the units inside it.”"}
+        </p>
       ) : (
         <div className="admin-table-wrap">
           <table className="shortcut-table admin-table">
@@ -569,7 +607,7 @@ function MembersSection({
               </tr>
             </thead>
             <tbody>
-              {members.data.map((member) => {
+              {found.map((member) => {
                 const key = `${member.unitId}:${member.userId}`;
                 return (
                   <MemberRow

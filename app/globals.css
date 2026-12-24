@@ -690,9 +690,10 @@ html[data-theme="light"] .theme-toggle-moon {
 }
 
 .admin-unit-summary {
-  max-width: 70ch;
+  /* The panel sets the width; if it must wrap, never leave one word alone. */
   margin: 6px 0 0;
   color: var(--ink-soft);
+  text-wrap: pretty;
 }
 
 .admin-breadcrumb ol {

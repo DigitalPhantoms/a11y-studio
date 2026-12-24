@@ -290,7 +290,7 @@ the browser keeps the work, and the sync status says why.
 **The admin console** (`/admin`) shows the units the signed-in person manages
 in a tree on the left. The chosen unit has a breadcrumb back to the top, says
 why the person may manage it, and has tabs: Members (role, last activity and
-storage used, with details per person), Add people (by email, from those who
+storage used, with details per person and a search by name or email), Add people (by email, from those who
 have signed in, or with an invitation link), its sub-units, Limits, Shared
 items, Activity and Settings (rename or remove). The unit and tab are kept in
 the address, so Back, reload and a copied link return to the same place.

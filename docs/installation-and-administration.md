@@ -226,6 +226,7 @@ Organization admins are named in `A11Y_ORG_ADMINS` (token `sub` values or verifi
 | Create departments, divisions and teams; rename or remove a unit | Unit tree, then the unit's **Settings** tab, or **Sub-units** |
 | Add people by email, from people who have signed in, or with an invitation link | **Add people** |
 | Change a role (Member, Publisher, or the unit's admin: Org, Department, Division or Team Admin) or remove someone | **Members** |
+| Find someone by name or email | **Members**, then **Search members**. At the top of the organization, turn on **Include members of the units inside it** to search everyone |
 | Withdraw an invitation link | **Add people**, the link's row |
 | Set a storage or item limit for a unit (or, as organization admin, a person) | **Limits** |
 | Take down something shared with a unit | **Shared items** |
