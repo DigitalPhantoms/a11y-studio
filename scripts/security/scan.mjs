@@ -240,7 +240,7 @@ function semgrep() {
     "--json", "--output", "/src/.security-scan/semgrep.json",
     "--exclude", "node_modules", "--exclude", ".next", "--exclude", ".next-sync",
     "--exclude", "tests/fixtures", "--exclude", "public", "--exclude", ".security-scan",
-    "--exclude", "test-results",
+    "--exclude", "test-results", "--exclude", ".stryker-tmp", "--exclude", "reports/mutation",
   ]);
   const report = requireReport(join(out, "semgrep.json"), "Semgrep", result);
   const severity = { ERROR: "high", WARNING: "medium", INFO: "low" };

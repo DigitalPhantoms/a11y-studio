@@ -64,6 +64,7 @@ Sign in as **admin** to see the admin console. Before opening a pull request, ru
 | `npm run test:e2e` | repository root | `playwright test` |
 | `npm run test:e2e:sync` | repository root | `playwright test -c playwright.sync.config.ts` |
 | `npm run test:e2e:install` | repository root | `playwright install --with-deps chromium firefox webkit` |
+| `npm run test:mutation` | repository root | `node scripts/mutation/run.mjs` |
 | `npm run docs:update` | repository root | `node scripts/docs/generate.mjs` |
 | `npm run docs:check` | repository root | `node scripts/docs/generate.mjs --check` |
 | `npm run security:scan` | repository root | `node scripts/security/scan.mjs` |

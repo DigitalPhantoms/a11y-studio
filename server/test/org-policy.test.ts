@@ -1,6 +1,6 @@
 /** The permission and limit rules in src/org/policy.ts. */
 import { describe, expect, it } from "vitest";
-import { Access, UnitTree, childLevel, effectiveLimit, linkCanGrant } from "../src/org/policy.ts";
+import { Access, UnitTree, atLeast, childLevel, effectiveLimit, higherRole, linkCanGrant } from "../src/org/policy.ts";
 import type { Limit, Membership, Unit } from "../src/org/types.ts";
 
 const at = "2026-01-01T00:00:00.000Z";
@@ -93,6 +93,43 @@ describe("organization rules", () => {
     const access = new Access(tree, [member("gone", "admin")], false);
     expect(access.isMember).toBe(false);
   });
+
+  it("ranks admin over publisher over member over nothing", () => {
+    const roles = [undefined, "member", "publisher", "admin"] as const;
+    for (const [i, a] of roles.entries()) {
+      for (const [j, b] of roles.entries()) {
+        expect(higherRole(a, b)).toBe(roles[Math.max(i, j)]);
+        if (b) expect(atLeast(a, b)).toBe(i >= j);
+      }
+    }
+  });
+
+  it("makes someone a member through any unit", () => {
+    expect(new Access(tree, [member("web", "member")], false).isMember).toBe(true);
+  });
+
+  it("lets only an admin of the organization change its root, and nobody a unit that doesn't exist", () => {
+    expect(new Access(tree, [member("root", "admin")], false).canAdminParentOf("root")).toBe(true);
+    expect(new Access(tree, [member("eng", "admin")], false).canAdminParentOf("root")).toBe(false);
+    const settingsAdmin = new Access(tree, [], true);
+    expect(settingsAdmin.canAdminParentOf("gone")).toBe(false);
+    expect(settingsAdmin.canAdmin("gone")).toBe(false);
+    expect(settingsAdmin.canShareToUnit("gone")).toBe(false);
+  });
+
+  it("reaches settings admins with what is shared with the whole organization, and outsiders with nothing", () => {
+    expect([...new Access(tree, [], true).reach()]).toEqual(["root"]);
+    expect([...new Access(tree, [], false).reach()]).toEqual([]);
+  });
+
+  it("needs a root unit, and copes with unknown units and loops in the data", () => {
+    expect(() => new UnitTree([unit("a", "b", "team")])).toThrow("no root unit");
+    expect(tree.path("gone")).toEqual([]);
+    expect(tree.subtree("gone")).toEqual([]);
+    const looped = new UnitTree([unit("root", null, "organization"), unit("a", "b", "team"), unit("b", "a", "team")]);
+    expect(looped.path("a").map((u) => u.id)).toEqual(["a", "b"]);
+    expect(looped.subtree("a").map((u) => u.id)).toEqual(["a", "b"]);
+  });
 });
 
 describe("limits", () => {
@@ -122,6 +159,15 @@ describe("limits", () => {
       defaults: { maxBytes: 50, maxRecords: null },
     });
     expect(result).toEqual({ maxBytes: 100, maxRecords: null });
+  });
+
+  it("applies the lower limit whichever unit sets it, and no limit over any limit", () => {
+    const base = { tree, userId: "u" };
+    const lower = limits([["unit:eng", { maxBytes: 500, maxRecords: 0 }], ["unit:web", { maxBytes: 100, maxRecords: 9 }]]);
+    expect(effectiveLimit({ ...base, memberships: [member("web", "member")], limits: lower, defaults: none })).toEqual({ maxBytes: 100, maxRecords: 0 });
+    for (const memberships of [[member("sales", "member"), member("web", "member")], [member("web", "member"), member("sales", "member")]]) {
+      expect(effectiveLimit({ ...base, memberships, limits: lower, defaults: none })).toEqual(none);
+    }
   });
 
   it("lets a personal limit win, field by field", () => {

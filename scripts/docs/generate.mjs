@@ -14,7 +14,7 @@
  * the markers is written by people and never touched. Each generator reads
  * its facts from the source of truth (package.json and the lockfiles, the
  * app's routes, docs/api/openapi.yaml, next.config.ts, the CI workflows, the
- * config readers, the scan results), so a change to the code that changes a
+ * config readers, the scan and mutation test results), so a change to the code that changes a
  * fact fails `docs:check` until the reports are regenerated.
  *
  * The output depends only on the files in the repository, never on the
@@ -239,6 +239,24 @@ function statusOf(finding, triage) {
   return { accepted: "Accepted risk", "false-positive": "False positive", fixed: "Fixed", mitigated: "Mitigated", planned: "Open: fix planned" }[decision.status] ?? decision.status;
 }
 
+// ------------------------------------------------------------ mutation testing
+
+const mutationResults = () => readJson("docs/reports/mutation/results.json", null);
+
+/** Detected = killed or timed out. The score is over every mutant that could be tested; "covered" leaves out code no test runs. */
+function mutationScore(counts) {
+  const detected = counts.killed + counts.timeout;
+  const covered = detected + counts.survived;
+  const percent = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : "n/a");
+  return { score: percent(detected, covered + counts.noCoverage), covered: percent(detected, covered) };
+}
+
+const mutationTotals = (files) =>
+  files.reduce(
+    (sum, file) => Object.fromEntries(Object.keys(sum).map((key) => [key, sum[key] + file[key]])),
+    { killed: 0, timeout: 0, survived: 0, noCoverage: 0, errors: 0, ignored: 0 },
+  );
+
 // ------------------------------------------------------------ generators
 
 const generators = {
@@ -252,10 +270,15 @@ const generators = {
       const counts = countBySeverity(all);
       security = `Last scan ${results.scannedAt.slice(0, 10)} at \`${results.commit}\` (${results.mode}): ${counts.critical} critical, ${counts.high} high, ${counts.medium} medium, ${counts.low} low, ${counts.info} informational (unique findings); ${open} open high or critical (blocking).`;
     }
+    const tested = mutationResults();
+    const mutation = tested
+      ? `Last run ${tested.testedAt.slice(0, 10)}: ${mutationScore(mutationTotals(tested.files)).score} mutation score over ${tested.files.length} files.`
+      : "Not yet run: `npm run test:mutation`.";
     return table(
       ["Document", "What it covers", "Status"],
       [
         ["[Security report](docs/reports/security-report.md)", "SAST (Semgrep, Gitleaks, npm audit) and DAST (OWASP ZAP baseline, full and API scans): findings and triage", security],
+        ["[Mutation testing report](docs/reports/mutation-report.md)", "How well the unit tests catch deliberate bugs in the security and core logic (StrykerJS): scores per file and what survived", mutation],
         ["[Architecture report](docs/reports/architecture.md)", "Components, data flow, trust boundaries, routes, modules, the API surface, security headers", "Generated sections checked in CI"],
         ["[Installation and administration guide](docs/installation-and-administration.md)", "Installing, building, deploying, configuring, operating, upgrading, backing up and troubleshooting", "Generated sections checked in CI"],
         ["[Technology and system requirements](docs/reports/technology-and-system-requirements.md)", "Runtimes, browsers, hardware, network, every dependency with its version and license", "Generated sections checked in CI"],
@@ -311,6 +334,23 @@ const generators = {
         triage[f.key]?.reason ?? "",
       ]);
     return table(["Severity", "Tool", "Finding", "CWE", "Where", "Status", "Decision"], rows);
+  },
+
+  "mutation-summary"() {
+    const results = mutationResults();
+    if (!results) return "_No run has been recorded yet. Run `npm run test:mutation`._";
+    const row = (name, counts) => {
+      const { score, covered } = mutationScore(counts);
+      return [name, score, covered, counts.killed, counts.timeout, counts.survived, counts.noCoverage];
+    };
+    return [
+      `Results recorded in [\`mutation/results.json\`](mutation/results.json). Last full run: ${results.testedAt.slice(0, 10)}, commit \`${results.commit}\`${results.uncommittedChanges ? " plus the changes committed with these results" : ""}, StrykerJS ${results.stryker}. A score below ${results.threshold}% fails the run.`,
+      "",
+      table(
+        ["File", "Score", "Score, covered code", "Killed", "Timed out", "Survived", "No test runs it"],
+        [...results.files.map((file) => row(`\`${file.file}\``, file)), row("**All files**", mutationTotals(results.files))],
+      ),
+    ].join("\n");
   },
 
   "security-headers"() {

@@ -16,7 +16,7 @@ What A11y Studio is built with, and what it needs to build, run, host and use. S
 | PDF reading and viewing | pdf.js (`pdfjs-dist`) | Preview and the PDF audit |
 | Sign-in (synced builds) | `oidc-client-ts` | OpenID Connect with PKCE |
 | Reference API (optional) | Node.js `node:http`, `node:sqlite`, `pg`, `@aws-sdk/client-s3`, `jose` | Sync, organizations, sharing |
-| Testing | Vitest, Playwright, axe-core | Unit, end-to-end and accessibility tests |
+| Testing | Vitest, StrykerJS, Playwright, axe-core | Unit, mutation, end-to-end and accessibility tests |
 | Quality and security | ESLint, TypeScript, npm audit, CodeQL, Semgrep, Gitleaks, OWASP ZAP | CI and the [security report](security-report.md) |
 
 ## 2. Runtime versions (generated)
@@ -31,7 +31,7 @@ What A11y Studio is built with, and what it needs to build, run, host and use. S
 | React | 19.3.1 | `package-lock.json` |
 | TypeScript | 5.9.3 | `package-lock.json` |
 | API container base image | `node:22-alpine` | `server/Dockerfile` |
-| Installed packages (app) | 566 (direct and transitive) | `package-lock.json` |
+| Installed packages (app) | 739 (direct and transitive) | `package-lock.json` |
 | Installed packages (API) | 45 (direct and transitive) | `server/package-lock.json` |
 <!-- /generated:runtime -->
 
@@ -99,7 +99,7 @@ The app runs entirely in the browser. It needs a current version of an evergreen
 | Git | Any recent version |
 | Playwright browsers | `npm run test:e2e:install` (Chromium, Firefox, WebKit; about 1 GB) |
 | Docker | Required only for `npm run security:scan` (Semgrep, Gitleaks and OWASP ZAP images, about 3 GB) and to build the API image |
-| Hardware | 8 GB RAM recommended (production builds and parallel end-to-end tests in three browsers are CPU- and memory-heavy) |
+| Hardware | 8 GB RAM recommended (production builds and parallel end-to-end tests in three browsers are CPU- and memory-heavy). `npm run test:mutation` starts 12 test workers: 16 GB RAM and 8 or more cores recommended |
 
 ## 7. Configuration surface (generated)
 
@@ -196,6 +196,8 @@ Declared ranges are from `package.json`; locked versions and licenses from the l
 | --- | --- | --- | --- |
 | `@axe-core/playwright` | `^4.14.1` | 4.14.1 | MPL-2.0 |
 | `@playwright/test` | `^1.66.0` | 1.66.0 | Apache-2.0 |
+| `@stryker-mutator/core` | `~10.1.1` | 10.1.1 | Apache-2.0 |
+| `@stryker-mutator/vitest-runner` | `~10.1.1` | 10.1.1 | Apache-2.0 |
 | `@tailwindcss/turbopack` | `^4` | 4.3.5 | MIT |
 | `@types/node` | `^22.20.8` | 22.20.8 | MIT |
 | `@types/react` | `^19.3.4` | 19.3.4 | MIT |

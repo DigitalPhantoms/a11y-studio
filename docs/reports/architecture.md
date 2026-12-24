@@ -268,6 +268,8 @@ Contract version 1.2.0, 32 operations.
 
 The workflows have no automatic trigger, to save GitHub Actions minutes.
 
+Mutation testing (StrykerJS, `npm run test:mutation`) runs only on a developer's computer, after changes to the security and core logic. It measures whether the unit tests would notice a bug there: see the [mutation testing report](mutation-report.md).
+
 <!-- generated:ci-jobs -->
 | Workflow | Job | Runs on | File |
 | --- | --- | --- | --- |
@@ -298,5 +300,6 @@ The workflows have no automatic trigger, to save GitHub Actions minutes.
 - [Technology and system requirements](technology-and-system-requirements.md)
 - [Installation and administration guide](../installation-and-administration.md)
 - [Security report](security-report.md)
+- [Mutation testing report](mutation-report.md)
 - [Self-hosting guide](../self-hosting.md) and [API contract](../api/openapi.yaml)
 - [SOC 2 readiness](../compliance/soc2.md) and [accessibility conformance](../compliance/accessibility-conformance.md)

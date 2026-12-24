@@ -21,6 +21,9 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "playwright-report/**",
     "blob-report/**",
+    // Mutation testing sandboxes and raw reports.
+    ".stryker-tmp/**",
+    "reports/**",
     // Local Claude Code skills, not app code.
     ".claude/**",
   ]),

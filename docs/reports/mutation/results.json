@@ -1,0 +1,90 @@
+{
+  "testedAt": "2026-12-24T22:38:52.365Z",
+  "commit": "d6d2b17",
+  "uncommittedChanges": true,
+  "stryker": "10.1.1",
+  "threshold": 60,
+  "files": [
+    {
+      "file": "app/lib/accessibility-checks.ts",
+      "killed": 367,
+      "timeout": 0,
+      "survived": 395,
+      "noCoverage": 26,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "app/lib/platform/adapters/data-http.ts",
+      "killed": 221,
+      "timeout": 0,
+      "survived": 5,
+      "noCoverage": 0,
+      "errors": 2,
+      "ignored": 0
+    },
+    {
+      "file": "app/lib/platform/config.ts",
+      "killed": 136,
+      "timeout": 0,
+      "survived": 1,
+      "noCoverage": 0,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "app/lib/platform/return-path.ts",
+      "killed": 26,
+      "timeout": 0,
+      "survived": 1,
+      "noCoverage": 2,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "app/lib/rich-text.ts",
+      "killed": 220,
+      "timeout": 0,
+      "survived": 9,
+      "noCoverage": 0,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "app/lib/table-headers.ts",
+      "killed": 369,
+      "timeout": 16,
+      "survived": 60,
+      "noCoverage": 6,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "app/lib/template-validation.ts",
+      "killed": 276,
+      "timeout": 0,
+      "survived": 227,
+      "noCoverage": 292,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "server/src/auth.ts",
+      "killed": 162,
+      "timeout": 0,
+      "survived": 8,
+      "noCoverage": 1,
+      "errors": 0,
+      "ignored": 0
+    },
+    {
+      "file": "server/src/org/policy.ts",
+      "killed": 154,
+      "timeout": 5,
+      "survived": 10,
+      "noCoverage": 1,
+      "errors": 7,
+      "ignored": 0
+    }
+  ]
+}

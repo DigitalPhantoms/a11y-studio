@@ -20,6 +20,7 @@ To work on sign-in, sync, sharing or the admin console, run `npm run dev:sync`: 
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run test:unit` | Vitest unit tests in `tests/unit` and `server/test` |
+| `npm run test:mutation` | Only after changing a file listed in `scripts/mutation/groups.mjs`, or its tests: whether the unit tests catch deliberate bugs (a few minutes) |
 | `npm run test:e2e` | Playwright end-to-end tests in `tests/e2e` (local mode) |
 | `npm run test:e2e:sync` | Playwright tests in `tests/e2e-sync`: a synced build against the reference API |
 | `npm run typecheck --prefix server` | TypeScript for the reference API |
@@ -36,6 +37,13 @@ These local runs are the check on every change: GitHub Actions run only when som
 - Put them in `tests/unit/**/*.test.ts`. They run in Node, with no browser and no server.
 - Use them for pure logic: validation, layout, text measurement and wrapping, pagination, PDF structure.
 - Run one file with `npx vitest run tests/unit/<name>.test.ts`, or a single test with `-t "<test name>"`.
+
+## Mutation testing (StrykerJS)
+
+- `npm run test:mutation` makes small deliberate bugs in the security and core logic and checks that the unit tests fail. It updates the [mutation testing report](docs/reports/mutation-report.md): commit the result, and review the report's analysis.
+- While you write tests, run one group and record nothing: `npm run test:mutation -- server`. Open `reports/mutation/server.html` to see which bugs survived.
+- To cover another file, add it to `scripts/mutation/groups.mjs` with its own fast unit tests. Leave out tests that make PDFs or open databases: every mutant in a constant reruns the whole group.
+- Don't write a test only to raise the score. A survivor that nobody could notice can stay.
 
 ## End-to-end tests (Playwright)
 

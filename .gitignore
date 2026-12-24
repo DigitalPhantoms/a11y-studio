@@ -13,6 +13,10 @@
 # testing
 /coverage
 
+# mutation testing (raw reports; the summary is docs/reports/mutation/results.json)
+/.stryker-tmp/
+/reports/
+
 # next.js
 /.next/
 /.next-sync/

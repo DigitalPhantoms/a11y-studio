@@ -10,6 +10,7 @@ By default A11y Studio is a static site: work stays in each visitor's browser, P
 | Document | What it covers | Status |
 | --- | --- | --- |
 | [Security report](docs/reports/security-report.md) | SAST (Semgrep, Gitleaks, npm audit) and DAST (OWASP ZAP baseline, full and API scans): findings and triage | Last scan 2026-12-24 at `55b23c3` (full): 0 critical, 0 high, 3 medium, 2 low, 7 informational (unique findings); 0 open high or critical (blocking). |
+| [Mutation testing report](docs/reports/mutation-report.md) | How well the unit tests catch deliberate bugs in the security and core logic (StrykerJS): scores per file and what survived | Last run 2026-12-24: 65.2% mutation score over 9 files. |
 | [Architecture report](docs/reports/architecture.md) | Components, data flow, trust boundaries, routes, modules, the API surface, security headers | Generated sections checked in CI |
 | [Installation and administration guide](docs/installation-and-administration.md) | Installing, building, deploying, configuring, operating, upgrading, backing up and troubleshooting | Generated sections checked in CI |
 | [Technology and system requirements](docs/reports/technology-and-system-requirements.md) | Runtimes, browsers, hardware, network, every dependency with its version and license | Generated sections checked in CI |
@@ -23,12 +24,13 @@ By default A11y Studio is a static site: work stays in each visitor's browser, P
 
 ### Keeping the reports current
 
-The facts in these documents (routes, modules, the API surface, security headers, dependencies and licenses, runtime versions, environment variables, CI jobs and scan results) are generated from the code into marked sections. Text outside those sections is written by people.
+The facts in these documents (routes, modules, the API surface, security headers, dependencies and licenses, runtime versions, environment variables, CI jobs, scan results and mutation scores) are generated from the code into marked sections. Text outside those sections is written by people.
 
 | Command | What it does |
 | --- | --- |
 | `npm run docs:update` | Regenerates every generated section. Run it after any change and commit the result |
 | `npm run docs:check` | Fails if a generated section no longer matches the code. Run it before every merge; the CI workflow runs it too |
+| `npm run test:mutation` | Runs the mutation tests, records the results in `docs/reports/mutation/results.json` and regenerates the reports |
 | `npm run security:scan` | Runs SAST (Semgrep, Gitleaks, npm audit) and DAST (OWASP ZAP baseline, full active and API scans) in Docker, records the results in `docs/reports/security/results.json` and regenerates the reports. `-- --quick` skips active attacks; `-- --only=sast` or `-- --only=dast` runs half |
 
 ### GitHub Actions run only on request
@@ -126,6 +128,7 @@ The app's own interface targets WCAG 2.2 Level AA, and, as an authoring tool, AT
 | --- | --- |
 | `npm run lint` and `npm run typecheck` | ESLint and TypeScript. Run `npm run typecheck --prefix server` for the reference API. |
 | `npm run test:unit` | Unit tests for the app (`tests/unit`) and the reference API (`server/test`). Run `npm install` in `server/` first. |
+| `npm run test:mutation` | How well the unit tests catch deliberate bugs in the security and core logic, with StrykerJS. Updates the [mutation testing report](docs/reports/mutation-report.md). |
 | `npm run test:e2e` | The app in local mode, in Chromium, Firefox, and WebKit. Set `E2E_PROD=1` to test a production build. |
 | `npm run test:e2e:sync` | A synced build against the reference API: two devices on one account, account isolation, sign-out, the CSP, an admin organizing people, sharing between members, and accessibility of the account, admin and sharing screens. |
 
