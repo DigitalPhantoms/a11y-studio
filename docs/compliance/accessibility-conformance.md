@@ -43,6 +43,7 @@ This is a self-assessment, not a third-party audit or certification.
 | `tests/unit/premade-templates-accessible.test.ts` | Every bundled template passes the automated checks once filled in (B.2.4.1, B.2.5.1). |
 | `tests/unit/review-report.test.ts`, `tests/e2e/review-report.spec.ts`, `tests/unit/pdf-audit-report.test.ts`, `tests/e2e/pdf-audit.spec.ts` | The accessibility status report (B.3.1.4). |
 | `tests/unit/pdf-engine-*.test.ts`, `tests/e2e/pdf-structure.spec.ts` | Tagged PDF output: structure, alternative text, artifacts, languages (B.1.1.1, B.1.2.4). |
+| PAC results, below | An independent checker found no problems in 15 generated PDFs that cover the block types in different combinations and lengths (B.1.1.1, B.1.1.2, B.1.2.4). |
 | Manual review, below | The criteria that automated tools can't test. |
 
 ## WCAG 2.2: criteria new in 2.2
@@ -123,6 +124,42 @@ manual review. These are the ones WCAG 2.2 adds, and how the app meets them.
 | B.4.2.1 Model Practice | A | Meets | The help pages pass the WCAG 2.2 scan, and their examples use descriptive links and alternative text. |
 | B.4.2.2 Feature Instructions | AA | Meets | How to Use › Check and Export, and Keyboard and Assistive Technology. |
 
+## PAC results for generated PDFs
+
+[PAC](https://pac.pdf-accessibility.org/) (PDF Accessibility Checker) is an
+independent PDF checker. It is run by hand, not as part of the automated tests.
+
+- **Date:** 2026-12-28
+- **Result:** all 15 documents (51 pages) passed, as reported by the project
+  owner. The PAC version was not recorded.
+- **PDFs made from:** commit `0882b8f` plus the then uncommitted change to
+  `app/lib/pdf-engine/pdf/writer.ts` that sets colors before drawing paths. The
+  PDF engine ran in Node, not through the browser's download button.
+- **Also checked:** the app's own PDF audit found no issues in the same files.
+
+| Document | What it covers | Pages | PAC |
+| --- | --- | --- | --- |
+| 01 | Title and one sentence | 1 | Passed |
+| 02 | Paragraphs from one sentence to longer than a page | 3 | Passed |
+| 03 | Heading levels 1 to 6 and a table of contents | 4 | Passed |
+| 04 | Rich text, links that wrap, lists and quotes inside a text block | 1 | Passed |
+| 05 | Bulleted, numbered and lettered lists, four levels, long items | 3 | Passed |
+| 06 | Tables: small, empty and long cells, 90 rows over several pages | 9 | Passed |
+| 07 | Tables with row headings and grouped headings, landscape | 4 | Passed |
+| 08 | PNG and JPEG images, long captions and alternative text, logo on every page | 2 | Passed |
+| 09 | Dividers and callouts, including one with no title and one longer than a page | 4 | Passed |
+| 10 | Two and three columns, uneven lengths, longer than a page | 4 | Passed |
+| 11 | Every form field type and a fillable table | 2 | Passed |
+| 12 | 32 form fields over several pages | 5 | Passed |
+| 13 | Blocks in 11 languages besides English, and a phrase in French | 1 | Passed |
+| 14 | The main block types combined, logo on the first page | 5 | Passed |
+| 15 | Long unbroken text, symbols, custom text sizes and margins | 3 | Passed |
+
+Together the documents use all eight PDF styles. They don't cover WebP and GIF
+images, which are converted in the browser, or every style and color
+combination. PAC can't judge whether alternative text, reading order or layout
+make sense to a reader: see open item 2 for layout problems seen in these files.
+
 ## Conformance result
 
 No conformance claim is made yet. No known failures of WCAG 2.2 AA (app
@@ -136,6 +173,14 @@ before publishing a claim.
    pages with NVDA and Firefox, JAWS and Chrome, and VoiceOver and Safari.
    Record the date and results here. Automated scans can't confirm how the
    pages sound.
+2. **PDF layout.** Seen by eye on 2026-12-28 in the documents checked with PAC,
+   which did not report them:
+   - Arabic and Hebrew paragraphs (13) are laid out left to right: they align
+     left, and the final period is on the wrong side.
+   - Short words can break in the middle in narrow table columns (06).
+   - A table's caption can be left at the bottom of a page, with the table
+     starting on the next (07, 11).
+   - A callout with no title leaves a blank gap where the title would be (09).
 
 ## Manual review checklist
 
