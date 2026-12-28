@@ -21,10 +21,12 @@ import {
 } from "../lib/document-drafts";
 import { richTextPlainText } from "../lib/rich-text";
 import { findTemplateSaveProblems, type TemplateSaveProblem } from "../lib/template-validation";
-import type { SavedDocumentDraft, Template } from "../types/template";
+import { composeDocumentBlocks, splitDocumentBlocks } from "../lib/document-blocks";
+import type { SavedDocumentDraft, Template, TemplateBlock } from "../types/template";
 import DocumentContentEditor from "./document-content-editor";
 import DocumentPreview from "./document-preview";
 import { focusBlockWhenReady } from "./template-studio/block-focus";
+import { HistoryButtons, useAnnouncement, useEditHistory } from "./template-studio/edit-history";
 import { RichTextEditor } from "./template-studio/blocks/rich-text";
 import WorkspaceTabs from "./template-studio/workspace-tabs";
 import { getPremadeEntry, PREMADE_PAGES } from "../lib/premade-templates";
@@ -48,15 +50,8 @@ type DraftSnapshot = {
 const checkerHref = (templateId: string, documentId: string) =>
   `/checker?templateId=${encodeURIComponent(templateId)}&documentId=${encodeURIComponent(documentId)}`;
 
-/** Template blocks in order, with each document-only addition slotted in before its position. */
-function composeBlocks(draft: SavedDocumentDraft) {
-  return Array.from({ length: draft.blocks.length + 1 }, (_, position) => [
-    ...draft.additions
-      .filter((addition) => addition.position === position)
-      .map((addition) => addition.block),
-    ...(position < draft.blocks.length ? [draft.blocks[position]] : []),
-  ]).flat();
-}
+/** What undo and redo go back to: the document's blocks and its filled-in values. */
+type DocumentState = Template & { values: Record<string, string> };
 
 /**
  * One placeholder field. Memoized with a stable onChange, so typing in one
@@ -170,7 +165,7 @@ export default function TemplateUseWorkspace({
 
   const documentTemplate = useMemo<Template | null>(
     () =>
-      template && draft ? { ...template, blocks: composeBlocks(draft) } : null,
+      template && draft ? { ...template, blocks: composeDocumentBlocks(draft) } : null,
     [template, draft],
   );
   const fields = useMemo(
@@ -218,12 +213,48 @@ export default function TemplateUseWorkspace({
     [draft, fields],
   );
 
-  function updateDraft(
-    updates: Partial<Pick<SavedDocumentDraft, "blocks" | "additions" | "values">>,
-  ) {
-    if (!draft) return;
+  const { announcement, announce } = useAnnouncement();
+  const documentState = useMemo<DocumentState | null>(
+    () => (documentTemplate && draft ? { ...documentTemplate, values: draft.values } : null),
+    [documentTemplate, draft],
+  );
+  const history = useEditHistory({
+    subject: "document",
+    current: documentState,
+    onRestore: storeDocument,
+    announce,
+  });
+
+  // The document as last saved. Kept up to date between renders too, so two
+  // edits in a row never start from the same copy.
+  const latestDocument = useRef(documentState);
+  useLayoutEffect(() => {
+    latestDocument.current = documentState;
+  });
+
+  function storeDocument(next: DocumentState) {
+    if (!draft || !templateBlocks) return;
+    latestDocument.current = next;
     setSavedNotice("");
-    setSaveFailed(!saveDocumentDraft({ ...draft, ...updates }));
+    setSaveFailed(
+      !saveDocumentDraft({
+        ...draft,
+        ...splitDocumentBlocks(next.blocks, templateBlocks),
+        values: next.values,
+      }),
+    );
+  }
+
+  function editDocument(update: (current: DocumentState) => DocumentState) {
+    const current = latestDocument.current;
+    if (!current) return;
+    const next = update(current);
+    history.record(current, next);
+    storeDocument(next);
+  }
+
+  function updateBlocks(update: (blocks: TemplateBlock[]) => TemplateBlock[]) {
+    editDocument((current) => ({ ...current, blocks: update(current.blocks) }));
   }
 
   /** Keeps the document as it is, finished or not. Exporting still needs every check to pass. */
@@ -239,19 +270,17 @@ export default function TemplateUseWorkspace({
     );
   }
 
-  // Fields call this through a ref to the latest draft, so it keeps its
+  // Fields call this through a ref to the latest edit function, so it keeps its
   // identity and the memoized fields that did not change skip rendering.
-  const latestDraft = useRef(draft);
+  const latestEdit = useRef(editDocument);
   useLayoutEffect(() => {
-    latestDraft.current = draft;
+    latestEdit.current = editDocument;
   });
   const setFieldValue = useCallback((key: string, value: string) => {
-    const current = latestDraft.current;
-    if (!current) return;
-    setSavedNotice("");
-    setSaveFailed(
-      !saveDocumentDraft({ ...current, values: { ...current.values, [key]: value } }),
-    );
+    latestEdit.current((current) => ({
+      ...current,
+      values: { ...current.values, [key]: value },
+    }));
   }, []);
 
   function startNewDocument() {
@@ -394,7 +423,7 @@ export default function TemplateUseWorkspace({
       </div>
       {fields.length === 0 ? (
         <p className="placeholder-help">
-          This template has nothing to fill in. Use Edit Content to change its text.
+          This document has nothing to fill in. Use Edit Content to change its blocks.
         </p>
       ) : (
         fields.map((field) => (
@@ -448,6 +477,11 @@ export default function TemplateUseWorkspace({
             <Link className="button button-quiet button-small" href={libraryHref}>
               Back to {libraryLabel}
             </Link>
+            <HistoryButtons
+              canRedo={history.canRedo}
+              canUndo={history.canUndo}
+              onStep={history.step}
+            />
             <button
               className="button button-secondary button-small"
               onClick={saveDraftNow}
@@ -478,6 +512,10 @@ export default function TemplateUseWorkspace({
         </div>
       </div>
 
+      <div aria-live="polite" className="sr-only" role="status">
+        {announcement}
+      </div>
+
       {storageError && (
         <p className="storage-alert" role="status">
           Saved template data couldn’t be read from this browser.
@@ -492,7 +530,8 @@ export default function TemplateUseWorkspace({
       {state.templateWasUpdated && (
         <p className="storage-alert" role="status">
           The template changed after this draft was saved. The template content
-          was refreshed; your filled-in values and added blocks were kept.
+          was refreshed; your filled-in values, added blocks, and any blocks you
+          moved or removed were kept that way.
         </p>
       )}
 
@@ -510,16 +549,16 @@ export default function TemplateUseWorkspace({
                 label: "Edit Content",
                 content: (
                   <DocumentContentEditor
-                    additions={draft.additions}
+                    blocks={blocks}
                     elements={blockElements}
-                    onChange={(additions) => updateDraft({ additions })}
+                    onAnnounce={announce}
+                    onChange={updateBlocks}
                     onGoTo={goToBlock}
                     onOpenBlockChange={(id) => setOpenBlock({ id })}
                     onTableDialogClose={() => setTableDialogId(null)}
-                    onTemplateBlocksChange={(next) => updateDraft({ blocks: next })}
                     openBlockId={openBlockId}
                     tableDialogId={tableDialogId}
-                    templateBlocks={draft.blocks}
+                    templateBlocks={template.blocks}
                   />
                 ),
               },

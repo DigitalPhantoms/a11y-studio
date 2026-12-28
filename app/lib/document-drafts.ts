@@ -1,4 +1,5 @@
 import { isTemplate } from "./template-validation";
+import { currentDocumentParts } from "./document-blocks";
 import { CACHE_KEYS, onExternalChange, readCache, writeCache } from "./platform/local-cache";
 import type { DocumentAddition, SavedDocumentDraft, TemplateBlock } from "../types/template";
 
@@ -242,12 +243,8 @@ export function getDocumentDraftSnapshot(
     ? storedDraft
       ? {
           ...storedDraft,
+          ...currentDocumentParts(storedDraft, templateSnapshot, templateBlocks),
           templateSnapshot,
-          blocks: templateWasUpdated ? templateBlocks : storedDraft.blocks,
-          additions: storedDraft.additions.map((addition) => ({
-            ...addition,
-            position: Math.min(addition.position, templateBlocks.length),
-          })),
         }
       : {
           templateId,

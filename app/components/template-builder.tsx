@@ -1,32 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import type { DropResult } from "@hello-pangea/dnd";
+import { useRef, useState } from "react";
 import { applyAlignmentRules, downloadTextFile, safeFilename } from "../lib/template-output";
-import {
-  emptyHistory,
-  historyShortcut,
-  recordEdit,
-  redo,
-  undo,
-  type TemplateHistory,
-} from "../lib/template-history";
 import {
   findTemplateSaveProblems,
   type TemplateSaveProblem,
 } from "../lib/template-validation";
 import { saveTemplate, useTemplate } from "./use-template";
 import TemplateProblemsAlert from "./template-problems-alert";
-import type { BlockType, Template, TemplateBlock } from "../types/template";
+import type { Template, TemplateBlock } from "../types/template";
 import DocumentPreview from "./document-preview";
-import BlockCard from "./template-studio/block-card";
-import { focusBlockToggle, focusBlockWhenReady } from "./template-studio/block-focus";
-import BlockInserter, { BlockPalette } from "./template-studio/block-inserter";
-import BlockNavigator from "./template-studio/block-navigator";
-import { getBlockDefinition } from "./template-studio/blocks";
+import { focusBlockWhenReady } from "./template-studio/block-focus";
+import BlockListEditor from "./template-studio/block-list-editor";
 import { TableEditorDialog } from "./template-studio/blocks/table-editor-dialog";
+import { HistoryButtons, useAnnouncement, useEditHistory } from "./template-studio/edit-history";
 import { createStarterTemplate } from "./template-studio/modes";
 import PageSetupPanel from "./template-studio/page-setup-panel";
 import ToolbarDropdown from "./template-studio/toolbar-dropdown";
@@ -34,39 +22,15 @@ import WorkspaceTabs from "./template-studio/workspace-tabs";
 
 type BuilderTab = "content" | "setup";
 
-const NON_TEXT_INPUTS = new Set([
-  "button",
-  "checkbox",
-  "color",
-  "file",
-  "image",
-  "radio",
-  "range",
-  "reset",
-  "submit",
-]);
-
-/**
- * Text fields keep Ctrl+Z for undoing their own typing, and dialogs hold
- * edits of their own, so the template history leaves both alone.
- */
-function handlesOwnUndo(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.closest('dialog, [role="dialog"]')) return true;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(target.type);
-}
-
 export default function TemplateBuilder() {
   const { template, setTemplate: setTemplateRaw, storageError } = useTemplate();
-  // Undo history, in memory only. The ref is read by the updater below; the
-  // state copy re-renders the Undo and Redo buttons.
-  const historyRef = useRef<TemplateHistory>(emptyHistory);
-  const [history, setHistory] = useState<TemplateHistory>(emptyHistory);
-  const commitHistory = (next: TemplateHistory) => {
-    historyRef.current = next;
-    setHistory(next);
-  };
+  const { announcement, announce } = useAnnouncement();
+  const history = useEditHistory({
+    subject: "template",
+    current: template,
+    onRestore: setTemplateRaw,
+    announce,
+  });
   // Every update is passed through the alignment rules, so the logo, header
   // text, footer text and page numbers can never end up in the same slot.
   const setTemplate = (update: Template | ((current: Template) => Template)) =>
@@ -74,7 +38,7 @@ export default function TemplateBuilder() {
       const next = applyAlignmentRules(
         typeof update === "function" ? update(current) : update,
       );
-      commitHistory(recordEdit(historyRef.current, current, next, Date.now()));
+      history.record(current, next);
       return next;
     });
   // What the last action in the bar did. It goes away with the next edit.
@@ -85,14 +49,12 @@ export default function TemplateBuilder() {
   // out and the alert disappears when nothing is left.
   const stillOpenProblems =
     saveProblems.length > 0 ? findTemplateSaveProblems(template) : [];
-  const [reorderAnnouncement, setReorderAnnouncement] = useState("");
   const [tab, setTab] = useState<BuilderTab>("content");
   // One block is open at a time, the first one to begin with. The preview shows
   // and highlights the same block.
   const [openBlock, setOpenBlock] = useState<{ id: string | null }>();
   const openBlockId = openBlock ? openBlock.id : (template.blocks[0]?.id ?? null);
   const blockElements = useRef(new Map<string, HTMLElement>());
-  const previousBlockPositions = useRef<Map<string, number> | null>(null);
   const templateSnapshot = JSON.stringify(template);
 
   // A table picked in the preview opens straight into its dialog.
@@ -124,109 +86,6 @@ export default function TemplateBuilder() {
     if (block) setOpenBlock({ id: block.id });
   }
 
-  useLayoutEffect(() => {
-    const previousPositions = previousBlockPositions.current;
-    previousBlockPositions.current = null;
-    if (
-      !previousPositions ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-
-    for (const [id, element] of blockElements.current) {
-      const previousTop = previousPositions.get(id);
-      if (previousTop === undefined) continue;
-
-      const offset = previousTop - element.getBoundingClientRect().top;
-      if (offset === 0) continue;
-
-      element.animate(
-        [
-          { transform: `translateY(${offset}px)` },
-          { transform: "translateY(0)" },
-        ],
-        { duration: 240, easing: "ease-in-out" },
-      );
-    }
-  }, [template.blocks]);
-
-  function handleDragEnd(result: DropResult) {
-    const { destination, source } = result;
-    if (!destination || destination.index === source.index) return;
-
-    setTemplate((current) => {
-      const blocks = [...current.blocks];
-      const [movedBlock] = blocks.splice(source.index, 1);
-      if (!movedBlock) return current;
-      blocks.splice(destination.index, 0, movedBlock);
-      return { ...current, blocks };
-    });
-  }
-
-  function moveBlock(fromIndex: number, toIndex: number) {
-    const block = template.blocks[fromIndex];
-    if (!block || toIndex < 0 || toIndex >= template.blocks.length) return;
-
-    previousBlockPositions.current = new Map(
-      [...blockElements.current].map(([id, element]) => [
-        id,
-        element.getBoundingClientRect().top,
-      ]),
-    );
-    setTemplate((current) => {
-      const blocks = [...current.blocks];
-      const [movedBlock] = blocks.splice(fromIndex, 1);
-      if (!movedBlock) return current;
-      blocks.splice(toIndex, 0, movedBlock);
-      return { ...current, blocks };
-    });
-    setReorderAnnouncement(
-      `Moved ${getBlockDefinition(block.type).label.toLowerCase()} block to position ${toIndex + 1} of ${template.blocks.length}.`,
-    );
-  }
-
-  // A repeated message is changed slightly so screen readers say it again.
-  function announce(message: string) {
-    setReorderAnnouncement((previous) =>
-      previous === message ? `${message} ` : message,
-    );
-  }
-
-  function stepHistory(direction: "undo" | "redo") {
-    const move = (direction === "undo" ? undo : redo)(
-      historyRef.current,
-      template,
-    );
-    commitHistory(move.history);
-    if (move.template) {
-      setTemplateRaw(move.template);
-      announce(`${direction === "undo" ? "Undid" : "Redid"} ${move.label}.`);
-    } else if (move.stale) {
-      announce(
-        `The template was changed in another tab, so there is nothing to ${direction}.`,
-      );
-    } else {
-      announce(`Nothing to ${direction}.`);
-    }
-  }
-
-  // The shortcut listener is added once and calls the latest handler.
-  const stepHistoryRef = useRef(stepHistory);
-  useLayoutEffect(() => {
-    stepHistoryRef.current = stepHistory;
-  });
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing) return;
-      const direction = historyShortcut(event);
-      if (!direction || handlesOwnUndo(event.target)) return;
-      event.preventDefault();
-      stepHistoryRef.current(direction);
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
   function updateBlock(id: string, updates: Partial<TemplateBlock>) {
     setTemplate((current) => ({
       ...current,
@@ -234,31 +93,6 @@ export default function TemplateBuilder() {
         block.id === id ? { ...block, ...updates } : block,
       ),
     }));
-  }
-
-  function addBlock(type: BlockType, index: number) {
-    const newBlock = getBlockDefinition(type).create();
-    setTemplate((current) => ({
-      ...current,
-      blocks: [...current.blocks.slice(0, index), newBlock, ...current.blocks.slice(index)],
-    }));
-    announce(`Added ${getBlockDefinition(type).label.toLowerCase()} block ${index + 1}.`);
-    goToBlock(newBlock.id);
-  }
-
-  function removeBlock(index: number) {
-    const { blocks } = template;
-    const removed = blocks[index];
-    setTemplate((current) => ({
-      ...current,
-      blocks: current.blocks.filter((block) => block.id !== removed.id),
-    }));
-    setOpenBlock({ id: null });
-    announce(
-      `Removed ${getBlockDefinition(removed.type).label.toLowerCase()} block ${index + 1}. Select Undo to put it back.`,
-    );
-    // The Remove button is gone, so focus goes to the block that took its place.
-    focusBlockToggle(blockElements, (blocks[index + 1] ?? blocks[index - 1])?.id);
   }
 
   function startNewTemplate() {
@@ -361,119 +195,18 @@ export default function TemplateBuilder() {
         Type a placeholder such as <code>{"{{event_name}}"}</code> anywhere, and it becomes a field
         to fill in each time the template is used.
       </p>
-      <BlockNavigator
+      <BlockListEditor
         blocks={template.blocks}
         elements={blockElements}
-        idPrefix="builder-"
+        label="Content blocks in reading order"
+        onAnnounce={announce}
+        onChange={(update) =>
+          setTemplate((current) => ({ ...current, blocks: update(current.blocks) }))
+        }
         onGoTo={goToBlock}
+        onOpenBlockChange={(id) => setOpenBlock({ id })}
+        openBlockId={openBlockId}
       />
-      <DragDropContext
-        dragHandleUsageInstructions="Press Space to start reordering this block. Use the arrow keys to move it, Space to drop, or Escape to cancel."
-        enableDefaultSensors
-        onDragEnd={handleDragEnd}
-      >
-        <Droppable droppableId="content-blocks">
-          {(provided) => (
-            <div
-              {...provided.droppableProps}
-              aria-label="Content blocks in reading order"
-              className="block-list"
-              ref={provided.innerRef}
-              role="list"
-            >
-              {template.blocks.map((block, index) => {
-                const label = getBlockDefinition(
-                  block.type,
-                ).label.toLowerCase();
-                return (
-                  <Draggable
-                    disableInteractiveElementBlocking
-                    draggableId={block.id}
-                    index={index}
-                    key={block.id}
-                  >
-                    {(draggableProvided, snapshot) => (
-                      <BlockCard
-                        handle={
-                          <button
-                            {...draggableProvided.dragHandleProps}
-                            aria-label={`Reorder ${label} block ${index + 1}`}
-                            className="reorder-handle"
-                            title="Drag to reorder"
-                            type="button"
-                          >
-                            <span aria-hidden="true">⠿</span>
-                          </button>
-                        }
-                        actions={
-                          <>
-                            <button
-                              aria-label={`Move up ${label} block ${index + 1}`}
-                              className="block-action"
-                              disabled={index === 0}
-                              onClick={() => moveBlock(index, index - 1)}
-                              type="button"
-                            >
-                              Move up
-                            </button>
-                            <button
-                              aria-label={`Move down ${label} block ${index + 1}`}
-                              className="block-action"
-                              disabled={index === template.blocks.length - 1}
-                              onClick={() => moveBlock(index, index + 1)}
-                              type="button"
-                            >
-                              Move down
-                            </button>
-                            <button
-                              aria-label={`Remove ${label} block ${index + 1}`}
-                              className="block-action block-action-danger"
-                              onClick={() => removeBlock(index)}
-                              type="button"
-                            >
-                              Remove
-                            </button>
-                          </>
-                        }
-                        articleProps={{
-                          ...draggableProvided.draggableProps,
-                          style: draggableProvided.draggableProps.style,
-                        }}
-                        block={block}
-                        cardRef={(element) => {
-                          draggableProvided.innerRef(element);
-                          if (element) blockElements.current.set(block.id, element);
-                          else blockElements.current.delete(block.id);
-                        }}
-                        dragging={snapshot.isDragging}
-                        footer={
-                          index < template.blocks.length - 1 && (
-                            <BlockInserter onAdd={(type) => addBlock(type, index + 1)} />
-                          )
-                        }
-                        idPrefix=""
-                        index={index}
-                        onChange={(updates) => updateBlock(block.id, updates)}
-                        onToggle={(byPointer) => {
-                          if (openBlockId === block.id) setOpenBlock({ id: null });
-                          else if (byPointer) goToBlock(block.id);
-                          else setOpenBlock({ id: block.id });
-                        }}
-                        open={openBlockId === block.id}
-                      />
-                    )}
-                  </Draggable>
-                );
-              })}
-              {provided.placeholder}
-            </div>
-          )}
-        </Droppable>
-      </DragDropContext>
-      <section aria-labelledby="add-block-title" className="add-block-section">
-        <h3 id="add-block-title">Add a Block at the End</h3>
-        <BlockPalette onAdd={(type) => addBlock(type, template.blocks.length)} />
-      </section>
     </>
   );
 
@@ -489,27 +222,11 @@ export default function TemplateBuilder() {
             </span>
           </div>
           <div className="workspace-actions">
-            <div className="history-actions" role="group" aria-label="Edit history">
-              {/* aria-disabled, not disabled, so focus stays on the button when the history runs out. */}
-              <button
-                aria-disabled={history.past.length === 0}
-                aria-keyshortcuts="Control+Z Meta+Z"
-                className="button button-quiet button-small"
-                onClick={() => stepHistory("undo")}
-                type="button"
-              >
-                Undo
-              </button>
-              <button
-                aria-disabled={history.future.length === 0}
-                aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
-                className="button button-quiet button-small"
-                onClick={() => stepHistory("redo")}
-                type="button"
-              >
-                Redo
-              </button>
-            </div>
+            <HistoryButtons
+              canRedo={history.canRedo}
+              canUndo={history.canUndo}
+              onStep={history.step}
+            />
             <button
               className="button button-secondary button-small"
               onClick={saveTemplateDraft}
@@ -572,7 +289,7 @@ export default function TemplateBuilder() {
         </div>
       </div>
       <div aria-live="polite" className="sr-only" role="status">
-        {reorderAnnouncement}
+        {announcement}
       </div>
 
       {dialogBlock?.tableData && (

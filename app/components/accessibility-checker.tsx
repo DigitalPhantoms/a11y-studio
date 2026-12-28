@@ -25,6 +25,7 @@ import {
   subscribeDocumentDrafts,
 } from "../lib/document-drafts";
 import { findTemplate, useTemplateLibrary } from "./use-template";
+import { composeDocumentBlocks } from "../lib/document-blocks";
 import type { SavedDocumentDraft, Template } from "../types/template";
 import { richTextPlainText } from "../lib/rich-text";
 import { saveDocument } from "../lib/saved-documents";
@@ -91,17 +92,7 @@ export default function AccessibilityChecker({
       hasFinalDraft && template && draft
         ? {
             ...template,
-            blocks: Array.from(
-              { length: draft.blocks.length + 1 },
-              (_, position) => [
-                ...draft.additions
-                  .filter((addition) => addition.position === position)
-                  .map((addition) => addition.block),
-                ...(position < draft.blocks.length
-                  ? [draft.blocks[position]]
-                  : []),
-              ],
-            ).flat(),
+            blocks: composeDocumentBlocks(draft),
           }
         : null,
     [draft, hasFinalDraft, template],

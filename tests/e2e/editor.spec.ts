@@ -102,6 +102,16 @@ test.describe("Template Builder", () => {
     await expect(page.locator("#table-caption-grid")).toBeFocused();
   });
 
+  test("the first block stays open when it is moved", async ({ page }) => {
+    await openBuilder(page);
+    const first = page.locator(".editor-block").first();
+    const id = await first.getAttribute("data-block-id");
+    await first.getByRole("button", { name: /^Move down/ }).click();
+    const second = page.locator(".editor-block").nth(1);
+    await expect(second).toHaveAttribute("data-block-id", id!);
+    await expect(second).toHaveAttribute("aria-current", "true");
+  });
+
   test("the Template Library is one click away, beside Save template", async ({ page }) => {
     await openBuilder(page);
     const library = page.locator(".workspace-actions").getByRole("link", { name: "Template Library" });
@@ -186,5 +196,71 @@ test.describe("document editor", () => {
     await expect(block(page, "Paragraph block 3")).toHaveAttribute("aria-current", "true");
     await expect(block(page, "Callout block 4")).toBeVisible();
     await expect(block(page, "Heading block 5")).toBeVisible();
+  });
+
+  test("moves, drags and removes template blocks like the Template Builder", async ({ page }) => {
+    const template: Template = {
+      id: "arrange-test",
+      title: "Arrange",
+      language: "en",
+      blocks: ["One", "Two", "Three"].map((textContent, index) => ({
+        id: `p${index + 1}`,
+        type: "paragraph",
+        textContent,
+      })),
+    };
+    const { workspaceUrl } = await seedDocument(page, template);
+    await page.goto(workspaceUrl);
+    await waitForPreview(page);
+    await page.getByRole("tab", { name: "Edit Content" }).click();
+
+    const cards = page.locator(".document-content-editor .editor-block");
+    const order = () =>
+      cards.evaluateAll((items) => items.map((item) => item.getAttribute("data-block-id")));
+    const history = page.getByRole("group", { name: "Edit history" });
+
+    await page.getByRole("button", { name: "Move down paragraph block 1" }).click();
+    await expect.poll(order).toEqual(["p2", "p1", "p3"]);
+    // The moved block stays the open one.
+    await expect(block(page, "Paragraph block 2")).toHaveAttribute("aria-current", "true");
+
+    // The drag handle, from the keyboard.
+    await page.getByRole("button", { name: "Reorder paragraph block 3" }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.locator(".editor-block.is-dragging")).toBeVisible();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Space");
+    await expect.poll(order).toEqual(["p2", "p3", "p1"]);
+
+    // p1 is still the open block.
+    await page.getByRole("button", { name: "Remove paragraph block 3" }).click();
+    await expect.poll(order).toEqual(["p2", "p3"]);
+    await expect(block(page, "Paragraph block 2").locator(".block-toggle")).toBeFocused();
+
+    await history.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(order).toEqual(["p2", "p3", "p1"]);
+    await history.getByRole("button", { name: "Redo" }).click();
+    await expect.poll(order).toEqual(["p2", "p3"]);
+
+    // Kept in the draft.
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText(/Draft saved at/)).toBeVisible();
+    await page.reload();
+    await waitForPreview(page);
+    await page.getByRole("tab", { name: "Edit Content" }).click();
+    await expect.poll(order).toEqual(["p2", "p3"]);
+  });
+
+  test("undo takes back a filled-in value", async ({ page }) => {
+    const template: Template = { ...minimalDocument, title: "Notes for {{client_name}}" };
+    const { workspaceUrl } = await seedDocument(page, template);
+    await page.goto(workspaceUrl);
+    await waitForPreview(page);
+    const field = page.getByRole("textbox", { name: "Client Name" });
+    await field.click();
+    await field.pressSequentially("Ada");
+    await expect(field).toHaveText("Ada");
+    await page.getByRole("group", { name: "Edit history" }).getByRole("button", { name: "Undo" }).click();
+    await expect(field).toHaveText("");
   });
 });

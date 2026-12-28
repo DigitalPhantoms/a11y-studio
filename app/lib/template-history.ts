@@ -1,7 +1,7 @@
 /**
- * Undo and redo for the Template Builder.
+ * Undo and redo for the Template Builder and the document editor.
  *
- * The history lives in memory for as long as the builder is open. It is never
+ * The history lives in memory for as long as the editor is open. It is never
  * written to storage: the draft itself is saved as before, and leaving the
  * page discards the history.
  *
@@ -41,27 +41,27 @@ export const HISTORY_LIMIT = 100;
 /** Edits to the same thing closer together than this are one undo step. */
 export const COALESCE_MS = 1000;
 
-export type HistoryEntry = {
-  template: Template;
+export type HistoryEntry<T extends Template = Template> = {
+  template: T;
   /** What the change did, for the screen reader announcement. */
   label: string;
 };
 
-export type TemplateHistory = {
-  past: HistoryEntry[];
-  future: HistoryEntry[];
+export type TemplateHistory<T extends Template = Template> = {
+  past: HistoryEntry<T>[];
+  future: HistoryEntry<T>[];
   /**
    * The template as the history last left it. If the draft no longer matches
    * (another tab changed it), the history is out of date and is dropped
    * rather than undoing over that change.
    */
-  present: Template | null;
+  present: T | null;
   /** What the last edit changed, when it can be merged with the next one. */
   lastKey: string | null;
   lastAt: number;
 };
 
-export const emptyHistory: TemplateHistory = {
+export const emptyHistory: TemplateHistory<never> = {
   past: [],
   future: [],
   present: null,
@@ -84,6 +84,7 @@ const FIELD_LABELS: Record<string, string> = {
   layout: "page layout",
   themeStyle: "theme style",
   themeColor: "theme color",
+  values: "filled-in details",
 };
 
 function blockName(type: string, index: number) {
@@ -150,12 +151,12 @@ export function describeChange(previous: Template, next: Template): Change {
  * Records an edit from `previous` to `next`. Returns the history unchanged when
  * the edit changed nothing.
  */
-export function recordEdit(
-  history: TemplateHistory,
-  previous: Template,
-  next: Template,
+export function recordEdit<T extends Template>(
+  history: TemplateHistory<T>,
+  previous: T,
+  next: T,
   now: number,
-): TemplateHistory {
+): TemplateHistory<T> {
   if (sameData(previous, next)) return history;
 
   // Changed somewhere else since the history last saw it: start again from here.
@@ -178,10 +179,10 @@ export function recordEdit(
   return { past, future: [], present: next, lastKey: change.key, lastAt: now };
 }
 
-export type HistoryMove = {
-  history: TemplateHistory;
+export type HistoryMove<T extends Template = Template> = {
+  history: TemplateHistory<T>;
   /** The template to show, or null when there was nothing to move to. */
-  template: Template | null;
+  template: T | null;
   label: string;
   /** True when the draft was changed in another tab, so the history was dropped. */
   stale?: boolean;
@@ -191,7 +192,10 @@ function isStale(history: TemplateHistory, current: Template) {
   return history.present !== null && !sameData(history.present, current);
 }
 
-export function undo(history: TemplateHistory, current: Template): HistoryMove {
+export function undo<T extends Template>(
+  history: TemplateHistory<T>,
+  current: T,
+): HistoryMove<T> {
   if (isStale(history, current)) {
     return {
       history: { ...emptyHistory, present: current },
@@ -215,7 +219,10 @@ export function undo(history: TemplateHistory, current: Template): HistoryMove {
   };
 }
 
-export function redo(history: TemplateHistory, current: Template): HistoryMove {
+export function redo<T extends Template>(
+  history: TemplateHistory<T>,
+  current: T,
+): HistoryMove<T> {
   if (isStale(history, current)) {
     return {
       history: { ...emptyHistory, present: current },

@@ -57,11 +57,11 @@ const shortcutGroups: { id: string; title: string; where: string; shortcuts: Sho
       },
       {
         keys: [["Ctrl", "Z"], ["⌘", "Z"]],
-        action: "Undo the last change to the template (Template Builder). In a text field, undoes typing in that field.",
+        action: "Undo the last change to the template or document. In a text field, undoes typing in that field.",
       },
       {
         keys: [["Ctrl", "Shift", "Z"], ["Ctrl", "Y"], ["⌘", "Shift", "Z"]],
-        action: "Redo (Template Builder).",
+        action: "Redo the change you last undid.",
       },
     ],
   },
@@ -503,8 +503,9 @@ export default function HowToUsePage() {
                 field for bold, lists, links, and language.
               </li>
               <li>
-                If you need to, open the Edit Content tab to revise the
-                template’s text for this document, or to add new blocks.
+                If you need to, open the Edit Content tab to change this
+                document’s blocks. It works like the Template Builder: edit,
+                add, move, or remove any block.
               </li>
               <li>
                 Watch the live preview, which uses the PDF export layout. Select
@@ -521,8 +522,9 @@ export default function HowToUsePage() {
                 the saved template.
               </li>
               <li>
-                Blocks you add can be moved or removed. To remove a block that
-                came from the template, change the template itself.
+                Any block can be moved or removed, including blocks that came
+                from the template. Select Undo at the top of the page to take
+                back a change.
               </li>
               <li>
                 Your values and edits save automatically as a draft in this
@@ -537,7 +539,9 @@ export default function HowToUsePage() {
               </li>
               <li>
                 If the template changes after you started, the template content
-                is refreshed and your values and added blocks are kept.
+                is refreshed. Your values, added blocks, and any blocks you
+                moved or removed are kept that way, but edits to the text of
+                the template’s blocks are replaced.
               </li>
               <li>
                 If a warning says your browser couldn’t save the draft, download
@@ -899,7 +903,8 @@ export default function HowToUsePage() {
                 dragged.
               </li>
               <li>
-                <strong>Undo and redo.</strong> In the Template Builder, press
+                <strong>Undo and redo.</strong> In the Template Builder
+                and when editing a document, press
                 Ctrl+Z to undo and Ctrl+Shift+Z to redo (Command on a Mac), or
                 use the buttons at the top of the page. When you remove a
                 saved template or document, an Undo button appears and takes
