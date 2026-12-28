@@ -230,6 +230,10 @@ export async function writePdf(input: WriteInput): Promise<Uint8Array> {
         writer.mark(undefined, item.artifact ?? {});
         // The stroke sits inside the bounds, like a CSS border.
         const inset = item.stroke ? item.lineWidth / 2 : 0;
+        // Colours and line width come before the path: once a path has started,
+        // only path operators are allowed until it is painted (ISO 32000-2, figure 9).
+        if (item.fill) ops.push(`${rgb(item.fill)} rg`);
+        if (item.stroke) ops.push(`${fmt(item.lineWidth * PT_PER_PX)} w ${rgb(item.stroke)} RG`);
         ops.push(
           roundRectPath(
             (px) => writer.x(px),
@@ -242,9 +246,7 @@ export async function writePdf(input: WriteInput): Promise<Uint8Array> {
             item.roundBottom ? item.radius : 0,
           ),
         );
-        const fill = item.fill ? `${rgb(item.fill)} rg ` : "";
-        const stroke = item.stroke ? `${fmt(item.lineWidth * PT_PER_PX)} w ${rgb(item.stroke)} RG ` : "";
-        ops.push(`${fill}${stroke}${item.fill && item.stroke ? "B" : item.fill ? "f" : "S"}`);
+        ops.push(item.fill && item.stroke ? "B" : item.fill ? "f" : "S");
         return;
       }
       case "bullet": {
@@ -267,8 +269,9 @@ export async function writePdf(input: WriteInput): Promise<Uint8Array> {
         } else {
           const stroke = item.shape === "circle";
           const inset = stroke ? 0.5 * PT_PER_PX : 0;
-          ops.push(`${ellipsePath(left + inset, bottom + inset, size - 2 * inset)}`);
-          ops.push(stroke ? `${fmt(PT_PER_PX)} w ${rgb(item.color)} RG S` : `${rgb(item.color)} rg f`);
+          // Colour before path, as for "roundrect".
+          ops.push(stroke ? `${fmt(PT_PER_PX)} w ${rgb(item.color)} RG` : `${rgb(item.color)} rg`);
+          ops.push(ellipsePath(left + inset, bottom + inset, size - 2 * inset), stroke ? "S" : "f");
         }
         return;
       }
