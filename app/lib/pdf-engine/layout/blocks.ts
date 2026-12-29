@@ -411,41 +411,44 @@ export class BlockLayout {
 
   /* ---------- intrinsic sizes ---------- */
 
-  intrinsic(box: Box): { min: number; max: number } {
+  /** `word` is the least width that breaks no word; `min` may break them (see intrinsicWidths). */
+  intrinsic(box: Box): { min: number; word: number; max: number } {
     switch (box.kind) {
       case "text": {
-        const { min, max } = intrinsicWidths(this.text.shaped(box.para));
+        const { min, word, max } = intrinsicWidths(this.text.shaped(box.para));
         const extra = box.style.marginLeft + box.style.paddingLeft + box.style.paddingRight + box.style.borderLeft + box.style.borderRight;
-        return { min: min + extra, max: max + extra };
+        return { min: min + extra, word: word + extra, max: max + extra };
       }
       case "block": {
         const extra = box.style.marginLeft + box.style.paddingLeft + box.style.paddingRight + box.style.borderLeft + box.style.borderRight;
         let min = 0;
+        let word = 0;
         let max = 0;
         for (const child of box.children) {
           const size = this.intrinsic(child);
           min = Math.max(min, size.min);
+          word = Math.max(word, size.word);
           max = Math.max(max, size.max);
         }
-        return { min: min + extra, max: max + extra };
+        return { min: min + extra, word: word + extra, max: max + extra };
       }
       case "field": {
         const size = box.width ?? box.minWidth ?? 0;
-        return { min: size, max: size };
+        return { min: size, word: size, max: size };
       }
       case "check-row": {
         const boxWidth = box.box.width ?? 0;
-        const label = box.label ? intrinsicWidths(this.text.shaped(box.label.para)) : { min: 0, max: 0 };
+        const label = box.label ? intrinsicWidths(this.text.shaped(box.label.para)) : { min: 0, word: 0, max: 0 };
         const clamp = (value: number) => Math.min(box.labelMax, Math.max(box.labelMin, value));
         const fixed = boxWidth + (box.label ? box.gap : 0);
         return box.label
-          ? { min: fixed + clamp(label.min), max: fixed + clamp(label.max) }
-          : { min: boxWidth, max: boxWidth };
+          ? { min: fixed + clamp(label.min), word: fixed + clamp(label.word), max: fixed + clamp(label.max) }
+          : { min: boxWidth, word: boxWidth, max: boxWidth };
       }
       case "rule":
-        return { min: 0, max: 0 };
+        return { min: 0, word: 0, max: 0 };
       default:
-        return { min: 0, max: 0 };
+        return { min: 0, word: 0, max: 0 };
     }
   }
 
@@ -461,17 +464,20 @@ export class BlockLayout {
     const columns = Math.max(0, ...box.header.map(rowWidth), ...box.rows.map((row) => row.length));
     const padding = (cell: Cell) => cell.padding;
     const mins = new Array<number>(columns).fill(0);
+    const words = new Array<number>(columns).fill(0);
     const maxs = new Array<number>(columns).fill(0);
     const measure = (cell: Cell) => {
       let min = 0;
+      let word = 0;
       let max = 0;
       for (const child of cell.boxes) {
         const size = this.intrinsic(child);
         min = Math.max(min, size.min);
+        word = Math.max(word, size.word);
         max = Math.max(max, size.max);
       }
       const extra = 2 * padding(cell) + 1;
-      return { min: min + extra, max: max + extra };
+      return { min: min + extra, word: word + extra, max: max + extra };
     };
     // One-column cells first; a cell over several columns then shares out
     // whatever more it needs evenly among them.
@@ -483,6 +489,7 @@ export class BlockLayout {
         else if (cell.boxes.length > 0) {
           const size = measure(cell);
           mins[col] = Math.max(mins[col], size.min);
+          words[col] = Math.max(words[col], size.word);
           maxs[col] = Math.max(maxs[col], size.max);
         }
         col += span(cell);
@@ -506,7 +513,12 @@ export class BlockLayout {
     if (sumMax <= available) {
       widths = sumMax > 0 ? maxs.map((max) => (max * available) / sumMax) : maxs.map(() => available / columns);
     } else if (sumMin <= available) {
-      widths = mins.map((min, col) => min + ((maxs[col] - min) * (available - sumMin)) / (sumMax - sumMin));
+      widths = keepWordsWhole(
+        mins.map((min, col) => min + ((maxs[col] - min) * (available - sumMin)) / (sumMax - sumMin)),
+        mins,
+        words,
+        available,
+      );
     } else widths = mins;
     const lines = [0];
     for (const columnWidth of widths) lines.push(lines[lines.length - 1] + columnWidth);
@@ -573,10 +585,10 @@ export class BlockLayout {
       return {
         kind: "parallel",
         lanes,
-        // tr { break-inside: avoid }. Chromium may break right after the
-        // header row; it then repeats on the next page. Heading rows stay together.
+        // tr { break-inside: avoid }. Heading rows stay together and with the
+        // first body row: headings alone at the foot of a page describe nothing.
         avoidInside: true,
-        breakAfter: header && !header.last ? "avoid" : undefined,
+        breakAfter: header ? "avoid" : undefined,
         decorate: (height) => {
           // A total row: filled, under a heavy rule (drawn last, over the row's own top line).
           const totalFill = total ? [fullWidth(0, height + 1, box.totalBackground)] : [];
@@ -641,4 +653,32 @@ export class BlockLayout {
     box.rows.forEach((cells, index) => events.push({ kind: "leaf", leaf: row(cells, null, index) }));
     events.push({ kind: "close", container });
   }
+}
+
+/**
+ * Column widths, changed only if a column is too narrow for its longest word.
+ * That column is widened, and the others give up what they have beyond their
+ * own longest word. When the words can't all fit, the longest ones (a web
+ * address, say) are the ones that break: the limit on a column's claim is
+ * lowered until the table fits, so short words and amounts stay whole.
+ */
+export function keepWordsWhole(widths: number[], mins: number[], words: number[], available: number) {
+  if (widths.every((width, col) => width >= words[col])) return widths;
+  const total = (list: number[]) => list.reduce((sum, value) => sum + value, 0);
+  const claims = (limit: number) => words.map((word, col) => Math.max(mins[col], Math.min(word, limit)));
+  let needs = claims(Infinity);
+  if (total(needs) > available) {
+    let low = 0;
+    let high = available;
+    for (let i = 0; i < 40; i += 1) {
+      const middle = (low + high) / 2;
+      if (total(claims(middle)) > available) high = middle;
+      else low = middle;
+    }
+    needs = claims(low);
+  }
+  const short = total(needs.map((need, col) => Math.max(0, need - widths[col])));
+  const spare = total(needs.map((need, col) => Math.max(0, widths[col] - need)));
+  const kept = spare > 0 ? Math.max(0, 1 - short / spare) : 0;
+  return needs.map((need, col) => need + Math.max(0, widths[col] - need) * kept);
 }

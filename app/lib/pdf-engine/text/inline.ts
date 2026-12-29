@@ -361,16 +361,22 @@ function width(prepared: PreparedParagraph, start: number, end: number) {
   return prepared.prefix![end] - prepared.prefix![start];
 }
 
-/** The widest unbreakable piece, and the widest forced line (CSS min/max-content). */
+/**
+ * The widest unbreakable piece, and the widest forced line (CSS min/max-content).
+ * `word` is the widest piece when words are kept whole, even where the text may
+ * wrap anywhere.
+ */
 export function intrinsicWidths(prepared: PreparedParagraph) {
   const breaks = prepared.breaks!;
   let min = 0;
+  let word = 0;
   let max = 0;
   let lineStart = 0;
   let pieceStart = 0;
   for (const { position, required } of breaks) {
     const pieceEnd = trimEnd(prepared, pieceStart, position);
     const anywhere = rangeWrapsAnywhere(prepared, pieceStart, pieceEnd);
+    word = Math.max(word, width(prepared, pieceStart, pieceEnd));
     if (anywhere) {
       for (let g = 0; g + 1 < prepared.graphemes.length; g += 1) {
         const a = prepared.graphemes[g];
@@ -384,7 +390,7 @@ export function intrinsicWidths(prepared: PreparedParagraph) {
       lineStart = position;
     }
   }
-  return { min, max };
+  return { min, word, max };
 }
 
 function rangeWrapsAnywhere(prepared: PreparedParagraph, start: number, end: number) {

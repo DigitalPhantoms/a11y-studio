@@ -177,9 +177,6 @@ before publishing a claim.
    which did not report them:
    - Arabic and Hebrew paragraphs (13) are laid out left to right: they align
      left, and the final period is on the wrong side.
-   - Short words can break in the middle in narrow table columns (06).
-   - A table's caption can be left at the bottom of a page, with the table
-     starting on the next (07, 11).
    - A callout with no title leaves a blank gap where the title would be (09).
 
 ## Manual review checklist

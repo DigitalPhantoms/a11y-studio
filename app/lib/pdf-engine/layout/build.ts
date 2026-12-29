@@ -685,7 +685,7 @@ class Builder {
       parseHtml(richTextInlineHtml(data.caption)),
       { ...inh, sizePx: captionSize, bold: true },
       this.struct("Caption", table),
-      { marginBottom: captionSize * 0.5 },
+      { marginBottom: captionSize * 0.5, breakAfter: "avoid" },
       { align: inh.align },
     );
     const fields = this.options.fillableFields

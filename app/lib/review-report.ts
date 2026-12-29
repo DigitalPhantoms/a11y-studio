@@ -214,8 +214,7 @@ export function checkResultBlocks(
     heading("h2", "Automated checks"),
     table(
       "Automated check results",
-      // Cells may break inside a word, but headings don't. The no-break space
-      // keeps this column wide enough for "Passed" and "applicable".
+      // The no-break space keeps this heading on one line.
       ["Check", "Check\u00a0result", "Finding"],
       report.automatedChecks.map((check) => [check.title, check.result, check.finding]),
     ),

@@ -77,6 +77,40 @@ function runsOnLines(runs: TextRun[]) {
   return [...lines.values()];
 }
 
+/**
+ * One intended layout difference. In the kitchen sink, Chromium left a table's
+ * column headings alone at the foot of page 1 and repeated them on page 2. The
+ * engine keeps them with the first row, so the heading, caption and column
+ * headings start page 2, the rest of page 2 moves down, and its last image
+ * moves to page 3. This applies that move to the baseline, so that every
+ * position is still compared.
+ */
+const KEPT_WITH_TABLE = "Tables Quarterly results by region Region Revenue Approved";
+const REPEATED_HEADINGS = "Region Revenue Approved";
+
+function movedRuns(name: string, runs: TextRun[]): TextRun[] {
+  if (name !== "kitchen-sink") return runs;
+  return runs.flatMap((run) => {
+    const { page, y } = run;
+    if (page === 1 && y > 690 && y < 760) return [{ ...run, page: 2, y: y - 620.25 }];
+    if (page === 2 && y > 75 && y < 76) return []; // the repeated headings
+    if (page === 2 && y > 100 && y < 700) return [{ ...run, y: y + 59.25 }];
+    if (page === 3 && y > 100 && y < 200) return [{ ...run, y: y + 159 }]; // below the image that moved
+    return [run];
+  });
+}
+
+const movedImages = (name: string, counts: number[]) =>
+  name === "kitchen-sink" ? counts.map((count, page) => count + ([0, -1, 1][page] ?? 0)) : counts;
+
+function movedText(name: string, pages: string[]) {
+  if (name !== "kitchen-sink") return pages;
+  const [kept, repeated] = [KEPT_WITH_TABLE, REPEATED_HEADINGS].map((text) => text.replaceAll(" ", ""));
+  expect(pages[0]).toContain(kept);
+  expect(pages[1]).toContain(repeated);
+  return pages.map((text, page) => (page === 0 ? text.replace(kept, "") : page === 1 ? text.replace(repeated, kept) : text));
+}
+
 const linkShape = ({ page, uri, dest, inStructTree }: PdfSummary["links"][number]) => ({ page, uri, dest, inStructTree });
 const fieldShape = ({ name, type, tooltip, required, options, page, inStructTree }: PdfSummary["fields"][number]) => ({
   name,
@@ -109,7 +143,7 @@ describe("browser engine parity with the Puppeteer baselines", () => {
       expect(summary.outlines).toEqual(expected.outlines);
       expect(summary.links.map(linkShape)).toEqual(expected.links.map(linkShape));
       expect(summary.fields.map(fieldShape)).toEqual(expected.fields.map(fieldShape));
-      expect(summary.imagesPerPage).toEqual(expected.imagesPerPage);
+      expect(summary.imagesPerPage).toEqual(movedImages(fixture.name, expected.imagesPerPage));
       for (const [index, count] of summary.artifactsPerPage.entries()) {
         expect(count > 0, `artifacts on page ${index + 1}`).toBe(expected.artifactsPerPage[index] > 0);
       }
@@ -136,10 +170,10 @@ describe("browser engine parity with the Puppeteer baselines", () => {
       // the preview's link service follows both.
       const internal = (link: PdfSummary["links"][number]) => ({ ...linkShape(link), dest: link.dest ? "internal" : undefined });
       expect(summary.links.map(internal)).toEqual(expected.links.map(internal));
-      expect(summary.imagesPerPage).toEqual(expected.imagesPerPage);
+      expect(summary.imagesPerPage).toEqual(movedImages(fixture.name, expected.imagesPerPage));
       if (fixture.name !== "multilingual") {
         const words = (text: string) => text.replace(/\s+/g, "");
-        expect(summary.pageText.map(words)).toEqual(expected.pageText.map(words));
+        expect(summary.pageText.map(words)).toEqual(movedText(fixture.name, expected.pageText.map(words)));
       }
     });
   }
@@ -148,7 +182,7 @@ describe("browser engine parity with the Puppeteer baselines", () => {
     it(`${fixture.name}: every line starts where Chromium put it`, async () => {
       const { bytes } = await generateInNode(fixture.template, { values: fixture.values });
       const mine = runsOnLines(await getTextRuns(bytes));
-      const theirs = runsOnLines(await getTextRuns(readFileSync(join(BASELINES, `${fixture.name}.pdf`))));
+      const theirs = movedRuns(fixture.name, runsOnLines(await getTextRuns(readFileSync(join(BASELINES, `${fixture.name}.pdf`)))));
       const misplaced = theirs
         .filter((run) => !mine.some((other) => other.page === run.page && Math.abs(other.y - run.y) < 1 && Math.abs(other.x - run.x) < 1))
         .map((run) => `page ${run.page} (${run.x}, ${run.y}) ${JSON.stringify(run.text.slice(0, 30))}`);
