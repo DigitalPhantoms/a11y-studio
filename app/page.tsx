@@ -33,15 +33,15 @@ export default function Home() {
           <p className="eyebrow"><span className="eyebrow-dot" /> DOCUMENTS FOR EVERYONE</p>
           <h1>Build templates for <span>accessible PDFs.</span></h1>
           <p className="hero-description">
-            Build reusable document templates, review common accessibility
-            requirements, and prepare content for accessible PDF output.
+            Write a one-time document or build a reusable template, review
+            common accessibility requirements, and download a tagged PDF.
           </p>
           <div className="hero-actions">
             <Link className="button button-primary" href="/doc-templates">
               Start from a template <span aria-hidden="true">→</span>
             </Link>
-            <Link className="button button-secondary" href="/template-builder">
-              Build your own
+            <Link className="button button-secondary" href="/create-document">
+              Create a document
             </Link>
           </div>
         </div>

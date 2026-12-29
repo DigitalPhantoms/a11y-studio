@@ -462,7 +462,7 @@ export default function TemplateUseWorkspace({
       <div className="workspace-bar">
         <div className="workspace-bar-row">
           <div className="workspace-bar-title">
-            <h1>Create Your Document</h1>
+            <h1>Fill In Your Template</h1>
             <span className="workspace-bar-subtitle">
               From “{template.title || "Untitled template"}”
             </span>

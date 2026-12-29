@@ -1,5 +1,6 @@
 import { isTemplate } from "./template-validation";
 import { currentDocumentParts } from "./document-blocks";
+import { readOneOffDraft } from "./one-off-documents";
 import { CACHE_KEYS, onExternalChange, readCache, writeCache } from "./platform/local-cache";
 import type { DocumentAddition, SavedDocumentDraft, TemplateBlock } from "../types/template";
 
@@ -311,20 +312,35 @@ export type SavedDraftSummary = {
   documentId: string;
   savedAt: string;
   values: Record<string, string>;
+  /** The title of a document made without a template; undefined for the others. */
+  oneOffTitle?: string;
 };
 
 /** Drafts saved with "Save draft", newest first, as a string snapshot for useSyncExternalStore. */
 export function getSavedDraftsSnapshot() {
   const drafts = Object.values(readStore().store)
     .flatMap((item) => Object.values(item.documents))
-    .flatMap(({ templateId, documentId, savedAt, values }): SavedDraftSummary[] =>
-      typeof savedAt === "string" ? [{ templateId, documentId, savedAt, values }] : [],
-    )
+    .flatMap((draft): SavedDraftSummary[] => {
+      const { templateId, documentId, savedAt, values } = draft;
+      if (typeof savedAt !== "string") return [];
+      return [
+        { templateId, documentId, savedAt, values, oneOffTitle: readOneOffDraft(draft)?.title },
+      ];
+    })
     .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   return JSON.stringify(drafts);
 }
 
-/** One document's draft, read before removing it so the removal can be undone. */
+/** True when drafts can't be read, or the last one could not be stored. */
+export function getDocumentDraftsError() {
+  return readStore().error || writeFailed;
+}
+
+/**
+ * One document's draft: to edit a document made without a template, or read
+ * before removing it so the removal can be undone. The same object is returned
+ * until the draft changes.
+ */
 export function getDocumentDraft(templateId: string, documentId: string) {
   return readStore().store[templateId]?.documents[documentId];
 }

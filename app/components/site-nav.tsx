@@ -8,6 +8,7 @@ import { usePlatform } from "./platform-provider";
 import ThemeToggle from "./theme-toggle";
 
 const WORKSPACE_LINKS = [
+  { href: "/create-document", label: "Create a Document" },
   { href: "/template-builder", label: "Template Builder" },
   { href: "/template-library", label: "Template Library" },
   { href: "/doc-library", label: "Document Library" },

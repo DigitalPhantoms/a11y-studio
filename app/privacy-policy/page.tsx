@@ -33,7 +33,7 @@ export default function PrivacyPolicy() {
           ? "A11y Studio works inside your browser. On this site you can also sign in to save your work to your account. This page explains what is stored where, how PDFs are made on your device, and how to remove your data."
           : "A11y Studio works inside your browser. This page explains what stays on your device, how PDFs are made without sending your content anywhere, and how to remove your data."
       }
-      meta="Last updated: December 23, 2026"
+      meta="Last updated: December 29, 2026"
       sections={sections}
       summary={
         <dl className="guide-summary">
@@ -119,7 +119,9 @@ export default function PrivacyPolicy() {
               </li>
               <li>
                 Drafts of documents you are filling in, and when you last
-                selected Save draft on each.
+                selected Save draft on each. For a document you create without
+                a template, the draft is the whole document, with its images,
+                and when it was last changed.
               </li>
               <li>
                 Finished documents in your Document Library, including the

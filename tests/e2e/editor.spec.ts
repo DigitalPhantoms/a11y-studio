@@ -135,7 +135,7 @@ test.describe("Template Builder", () => {
     await openBuilder(page);
     await page.getByRole("button", { name: "My Workspace" }).click();
     const links = page.locator(".dropdown-menu a");
-    await expect(links).toHaveCount(3);
+    await expect(links).toHaveCount(4);
     for (const link of await links.all()) {
       // True only if nothing is drawn over the middle of the link.
       expect(await link.evaluate((element) => {

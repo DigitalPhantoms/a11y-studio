@@ -44,8 +44,9 @@ info:
     **Records.** The app stores four kinds of record, each a JSON object:
     `template` (a saved template, id = template id), `builder` (the Template
     Builder draft, id = `draft`), `drafts` (the document drafts of one
-    template, id = template id) and `document` (a finished document, id =
-    document id). The backend stores them as opaque JSON; the app validates
+    template, id = template id, or of one document made without a template,
+    id = `one-off-` and the document id) and `document` (a finished document,
+    id = document id). The backend stores them as opaque JSON; the app validates
     everything it reads. Images inside records are replaced by
     `a11y-asset:sha256-<hex>` references and stored as assets.
 

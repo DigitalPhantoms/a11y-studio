@@ -11,6 +11,12 @@ import {
   type SavedDraftSummary,
 } from "../lib/document-drafts";
 import { compareText, matchesQuery } from "../lib/library-filter";
+import {
+  createDocumentHref,
+  draftKeyOf,
+  NO_TEMPLATE_ID,
+  NO_TEMPLATE_LABEL,
+} from "../lib/one-off-documents";
 import { isPremadeTemplateId } from "../lib/premade-templates";
 import { richTextPlainText } from "../lib/rich-text";
 import { downloadTextFile, fillTemplate, safeFilename } from "../lib/template-output";
@@ -37,6 +43,9 @@ function formatDate(iso: string) {
     : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+const resumeHref = (templateId: string, documentId: string) =>
+  `/template-library/${encodeURIComponent(templateId)}?mode=resume&documentId=${encodeURIComponent(documentId)}`;
+
 export default function DocumentLibrary() {
   const { documents, error: readError } = useSavedDocuments();
   const { templates } = useTemplateLibrary();
@@ -49,12 +58,24 @@ export default function DocumentLibrary() {
   const unfinished = useMemo(() => {
     const finishedIds = new Set(documents.map((item) => item.id));
     return (JSON.parse(draftsSnapshot) as SavedDraftSummary[]).flatMap((draft) => {
+      if (finishedIds.has(draft.documentId)) return [];
+      if (draft.oneOffTitle !== undefined) {
+        return [
+          {
+            ...draft,
+            origin: NO_TEMPLATE_LABEL,
+            href: createDocumentHref(draft.documentId),
+            title: draft.oneOffTitle || "Untitled document",
+          },
+        ];
+      }
       const template = findTemplate(templates, draft.templateId);
-      if (!template || finishedIds.has(draft.documentId)) return [];
+      if (!template) return [];
       return [
         {
           ...draft,
-          templateTitle: template.title || "Untitled template",
+          origin: `From template “${template.title || "Untitled template"}”`,
+          href: resumeHref(draft.templateId, draft.documentId),
           title: fillTemplate({ ...template, blocks: [] }, draft.values).title || "Untitled document",
         },
       ];
@@ -72,16 +93,24 @@ export default function DocumentLibrary() {
   const [sort, setSort] = useState("newest");
 
   // "Edit again" is offered when the source template still exists: one of the
-  // visitor's own, or a premade one (those are always available).
+  // visitor's own, or a premade one (those are always available). A document
+  // made without a template needs only its own copy.
   const templateIds = new Set(templates.map((template) => template.id));
   const canEditAgain = (templateId: string) =>
-    templateIds.has(templateId) || isPremadeTemplateId(templateId);
+    templateId === NO_TEMPLATE_ID ||
+    templateIds.has(templateId) ||
+    isPremadeTemplateId(templateId);
 
   const templateOptions = useMemo(() => {
     const labels = new Map<string, string>();
     for (const item of documents) {
       if (!labels.has(item.templateId)) {
-        labels.set(item.templateId, item.templateTitle || "Untitled template");
+        labels.set(
+          item.templateId,
+          item.templateId === NO_TEMPLATE_ID
+            ? "No template"
+            : item.templateTitle || "Untitled template",
+        );
       }
     }
     return [...labels]
@@ -222,14 +251,14 @@ export default function DocumentLibrary() {
     const index = documents.findIndex((item) => item.id === savedDocument.id);
     const name = savedDocument.title || "Untitled document";
     // Its draft goes too, or the document would come back as an unfinished one.
-    const draft = getDocumentDraft(savedDocument.templateId, savedDocument.id);
+    const draft = getDocumentDraft(draftKeyOf(savedDocument), savedDocument.id);
     if (!removeSavedDocument(savedDocument.id)) {
       setMessage("");
       setUndo(undefined);
       setError("The document couldn’t be removed from this browser’s storage.");
       return;
     }
-    const draftRemoved = removeDocumentDraft(savedDocument.templateId, savedDocument.id);
+    const draftRemoved = removeDocumentDraft(draftKeyOf(savedDocument), savedDocument.id);
     setError(
       draftRemoved
         ? ""
@@ -258,7 +287,7 @@ export default function DocumentLibrary() {
           <p className="eyebrow">YOUR LOCAL DOCUMENT LIBRARY</p>
           <h1>Document Library</h1>
           <p className="workspace-intro">
-            Drafts you saved to finish later, documents you downloaded as PDFs, and document files you imported.
+            Documents you haven’t finished, documents you downloaded as PDFs, and document files you imported.
           </p>
         </div>
         <div className="workspace-actions">
@@ -279,8 +308,11 @@ export default function DocumentLibrary() {
           >
             Import JSON document file
           </button>
-          <Link className="button button-primary" href="/template-library">
-            Choose a template <span aria-hidden="true">→</span>
+          <Link className="button button-secondary" href="/template-library">
+            Choose a template
+          </Link>
+          <Link className="button button-primary" href="/create-document">
+            Create a document <span aria-hidden="true">→</span>
           </Link>
         </div>
       </div>
@@ -297,20 +329,20 @@ export default function DocumentLibrary() {
         <section aria-labelledby="unfinished-title" className="unfinished-documents">
           <h2 id="unfinished-title">Unfinished Documents</h2>
           <p className="field-hint">
-            Drafts you saved. The PDF can be downloaded once every check passes.
+            Drafts you saved, and documents you started without a template. The PDF can be downloaded once every check passes.
           </p>
           <div className="template-grid">
             {unfinished.map((draft) => (
               <article className="template-card" key={draft.documentId}>
                 <h3>{draft.title}</h3>
                 <p>
-                  From template “{draft.templateTitle}” · Draft saved {formatDate(draft.savedAt)}
+                  {draft.origin} · Draft saved {formatDate(draft.savedAt)}
                 </p>
                 <div className="template-card-actions">
                   <Link
                     aria-label={`Continue editing ${draft.title}`}
                     className="button button-primary button-small"
-                    href={`/template-library/${encodeURIComponent(draft.templateId)}?mode=resume&documentId=${encodeURIComponent(draft.documentId)}`}
+                    href={draft.href}
                   >
                     Continue editing
                   </Link>
@@ -334,9 +366,9 @@ export default function DocumentLibrary() {
           <span className="checker-empty-icon" aria-hidden="true">▤</span>
           <h2>No Saved Documents Yet</h2>
           <p>
-            Documents appear here when you select Save draft in the document editor, or download a PDF. You can also import a document JSON file.
+            Documents appear here when you start one without a template, select Save draft, or download a PDF. You can also import a document JSON file.
           </p>
-          <Link className="button button-primary" href="/template-library">
+          <Link className="button button-primary" href="/create-document">
             Create your first document <span aria-hidden="true">→</span>
           </Link>
         </section>
@@ -411,7 +443,10 @@ export default function DocumentLibrary() {
                   </div>
                   <h2>{savedDocument.title || "Untitled document"}</h2>
                   <p>
-                    From template “{savedDocument.templateTitle || "Untitled template"}” · Saved{" "}
+                    {savedDocument.templateId === NO_TEMPLATE_ID
+                      ? NO_TEMPLATE_LABEL
+                      : `From template “${savedDocument.templateTitle || "Untitled template"}”`}{" "}
+                    · Saved{" "}
                     {formatDate(savedDocument.updatedAt)}
                   </p>
                   <div className="template-card-actions">
@@ -419,7 +454,11 @@ export default function DocumentLibrary() {
                       {canEditAgain(savedDocument.templateId) && (
                         <Link
                           className="button button-primary button-small"
-                          href={`/template-library/${encodeURIComponent(savedDocument.templateId)}?mode=resume&documentId=${encodeURIComponent(savedDocument.id)}`}
+                          href={
+                            savedDocument.templateId === NO_TEMPLATE_ID
+                              ? createDocumentHref(savedDocument.id)
+                              : resumeHref(savedDocument.templateId, savedDocument.id)
+                          }
                         >
                           Edit again
                         </Link>

@@ -485,12 +485,43 @@ export default function HowToUsePage() {
         <div className="guide-section-heading">
           <h2 id="create-document-title">Create a Document</h2>
           <p>
-            The document workspace works the same way for pre-made templates and
-            for your own.
+            Write a document on its own when you need it once. Use a template
+            when you will make the same kind of document again.
           </p>
         </div>
         <div className="guide-topics">
-          <GuideTopic collapsible title="Create Your Document">
+          <GuideTopic collapsible title="Create a Document without a Template">
+            <ol className="information-list">
+              <li>
+                Open the My Workspace menu and choose Create a Document.
+              </li>
+              <li>
+                Give it a title and add blocks in the Content tab. Set the
+                language, header, footer, logo, and page style in the Document
+                Setup tab. Both work like the Template Builder.
+              </li>
+              <li>
+                Type your text as it should appear. There are no fields to fill
+                in, so double braces are printed as you typed them.
+              </li>
+              <li>
+                Your work saves in this browser as you type. From the first
+                change, the document is listed under Unfinished Documents in
+                your Document Library.
+              </li>
+              <li>Select “Check &amp; export” when you are ready.</li>
+            </ol>
+            <p>
+              If you need it again later, open the More menu. “Save as template”
+              puts a copy in your Template Library and leaves the document as it
+              is. “Create in bulk from a spreadsheet” also saves a copy, then
+              opens it to make one document for each row. In the copy, text in
+              double braces, such as <code>{"{{client_name}}"}</code>, becomes a
+              field.
+            </p>
+          </GuideTopic>
+
+          <GuideTopic collapsible title="Create a Document from a Template">
             <ol className="information-list">
               <li>
                 Select “Use template” on a pre-made template, or open the “Use
@@ -515,7 +546,7 @@ export default function HowToUsePage() {
             </ol>
           </GuideTopic>
 
-          <GuideTopic collapsible title="Edits Stay with the Document">
+          <GuideTopic collapsible title="Edits to a Template’s Document">
             <ul className="information-list">
               <li>
                 Changes made here apply only to this document. They never update

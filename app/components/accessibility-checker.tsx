@@ -21,9 +21,18 @@ import {
   reviewReportTemplate,
 } from "../lib/review-report";
 import {
+  getDocumentDraft,
   getDocumentDraftSnapshot,
   subscribeDocumentDrafts,
 } from "../lib/document-drafts";
+import {
+  createDocumentHref,
+  NO_TEMPLATE_ID,
+  NO_TEMPLATE_LABEL,
+  oneOffDraftKey,
+  readOneOffDraft,
+  withLiteralBraces,
+} from "../lib/one-off-documents";
 import { findTemplate, useTemplateLibrary } from "./use-template";
 import { composeDocumentBlocks } from "../lib/document-blocks";
 import type { SavedDocumentDraft, Template } from "../types/template";
@@ -40,15 +49,33 @@ import CheckResultList from "./check-result-list";
 import ReviewReportPanel, { type ReportDownload } from "./review-report-panel";
 
 export default function AccessibilityChecker({
-  templateId,
+  templateId: givenTemplateId,
   documentId,
 }: {
+  /** Missing for a document made without a template. */
   templateId?: string;
   documentId?: string;
 }) {
   const { templates, storageError } = useTemplateLibrary();
-  const template = findTemplate(templates, templateId);
-  const templateSnapshot = template ? JSON.stringify(template) : "";
+  const isOneOff = Boolean(documentId && !givenTemplateId);
+  const oneOffDraft = useSyncExternalStore(
+    subscribeDocumentDrafts,
+    () =>
+      isOneOff && documentId
+        ? getDocumentDraft(oneOffDraftKey(documentId), documentId)
+        : undefined,
+    () => undefined,
+  );
+  // A document made without a template stands in for its own template. Its
+  // draft was saved with this same snapshot, so nothing counts as changed.
+  const oneOff = readOneOffDraft(oneOffDraft);
+  const templateId = isOneOff && documentId ? oneOffDraftKey(documentId) : givenTemplateId;
+  const template = isOneOff ? (oneOff ?? undefined) : findTemplate(templates, templateId);
+  const templateSnapshot = isOneOff
+    ? (oneOffDraft?.templateSnapshot ?? "")
+    : template
+      ? JSON.stringify(template)
+      : "";
   const getDraftSnapshot = useCallback(
     () =>
       getDocumentDraftSnapshot(
@@ -98,15 +125,17 @@ export default function AccessibilityChecker({
     [draft, hasFinalDraft, template],
   );
   const fields = useMemo(
-    () => (documentTemplate ? getTemplateFields(documentTemplate) : []),
-    [documentTemplate],
+    () => (documentTemplate && !isOneOff ? getTemplateFields(documentTemplate) : []),
+    [documentTemplate, isOneOff],
   );
   const completedTemplate = useMemo(
     () =>
       documentTemplate && draft
-        ? fillTemplate(documentTemplate, draft.values)
+        ? isOneOff
+          ? withLiteralBraces(documentTemplate)
+          : fillTemplate(documentTemplate, draft.values)
         : null,
-    [documentTemplate, draft],
+    [documentTemplate, draft, isOneOff],
   );
   const results = useMemo(
     () => (completedTemplate ? getChecks(completedTemplate) : null),
@@ -155,7 +184,9 @@ export default function AccessibilityChecker({
     (field) => !richTextPlainText(draft?.values[field.key] ?? ""),
   );
   const editorHref =
-    template && draft
+    isOneOff && documentId
+      ? createDocumentHref(documentId)
+      : template && draft
       ? `/template-library/${encodeURIComponent(template.id)}?mode=resume&documentId=${encodeURIComponent(draft.documentId)}`
       : "/template-library";
 
@@ -187,14 +218,17 @@ export default function AccessibilityChecker({
 
       downloadBlob(pdf, safeFilename(completedTemplate.title, "pdf"));
       if (template && draft) {
+        // Without a template, the library keeps the text exactly as typed, so
+        // the document can be edited again from that copy alone.
+        const finished = isOneOff ? template : completedTemplate;
         const savedToLibrary = saveDocument({
           id: draft.documentId,
-          templateId: draft.templateId,
-          templateTitle: template.title,
-          title: completedTemplate.title,
-          language: completedTemplate.language,
+          templateId: isOneOff ? NO_TEMPLATE_ID : draft.templateId,
+          templateTitle: isOneOff ? "" : template.title,
+          title: finished.title,
+          language: finished.language,
           values: draft.values,
-          document: completedTemplate,
+          document: finished,
         });
         if (!savedToLibrary) {
           setPdfError(
@@ -231,8 +265,8 @@ export default function AccessibilityChecker({
         fingerprint: documentFingerprint,
       },
       template: {
-        id: template.id,
-        title: template.title,
+        id: isOneOff ? NO_TEMPLATE_ID : template.id,
+        title: isOneOff ? NO_TEMPLATE_LABEL : template.title,
         fingerprint: templateFingerprint,
       },
       checks: results,
@@ -250,7 +284,7 @@ export default function AccessibilityChecker({
     };
   }
 
-  if (!templateId || !documentId) {
+  if (!documentId) {
     return (
       <main className="workspace-page checker-page" id="main-content" tabIndex={-1}>
         <div className="workspace-heading">
@@ -262,9 +296,14 @@ export default function AccessibilityChecker({
               its tagged PDF.
             </p>
           </div>
-          <Link className="button button-primary" href="/template-library">
-            Choose a template <span aria-hidden="true">→</span>
-          </Link>
+          <div className="workspace-actions">
+            <Link className="button button-primary" href="/create-document">
+              Create a document <span aria-hidden="true">→</span>
+            </Link>
+            <Link className="button button-secondary" href="/template-library">
+              Choose a template
+            </Link>
+          </div>
         </div>
       </main>
     );
@@ -296,7 +335,7 @@ export default function AccessibilityChecker({
         </p>
       )}
 
-      {!template ? (
+      {!template && !isOneOff ? (
         <section className="checker-results" aria-labelledby="results-title">
           <h2 id="results-title">Template Not Found</h2>
           <p>
@@ -311,8 +350,8 @@ export default function AccessibilityChecker({
         <section className="checker-results" aria-labelledby="results-title">
           <h2 id="results-title">Document Draft Not Found</h2>
           <p>
-            Start or resume this document in the editor before checking it. The
-            template itself is not checked.
+            Start or resume this document in the editor before checking it.
+            {!isOneOff && " The template itself is not checked."}
           </p>
           <Link className="button button-primary" href={editorHref}>
             Open document editor <span aria-hidden="true">→</span>

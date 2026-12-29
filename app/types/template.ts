@@ -175,6 +175,7 @@ export interface SavedDocumentDraft {
   values: Record<string, string>;
   /**
    * When the author last pressed "Save draft" (ISO date). Autosaves keep it.
+   * In a document made without a template, every save sets it.
    * Drafts that have it are listed as unfinished in the Document Library.
    */
   savedAt?: string;

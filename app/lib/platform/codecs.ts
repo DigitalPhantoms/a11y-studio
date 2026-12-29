@@ -8,6 +8,9 @@
  * | a11y-studio-document-drafts-v1  | drafts      | templateId  | TemplateDocumentDrafts  |
  * | a11y-studio-documents-v1        | document    | document.id | SavedDocument           |
  *
+ * A document made without a template has a drafts record of its own, under
+ * "one-off-" and its document id (see one-off-documents.ts).
+ *
  * One record per template, per template's drafts and per saved document, so
  * two devices editing different items never overwrite each other. The stores
  * validate everything they read, so data that comes back from a server is

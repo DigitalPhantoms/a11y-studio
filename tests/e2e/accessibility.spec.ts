@@ -32,6 +32,7 @@ const STATIC_ROUTES = [
   "/table-templates",
   "/template-library",
   "/audit-pdf",
+  "/create-document",
 ];
 
 /** Loads every page in this theme, as if the visitor had chosen it. */

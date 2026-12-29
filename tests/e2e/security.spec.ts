@@ -10,7 +10,7 @@ import { kitchenSinkDocument, kitchenSinkValues } from "../fixtures/documents";
 import { seedBuilderDraft, seedDocument } from "./support/storage";
 import { waitForPreview } from "./support/preview";
 
-const PAGES = ["/", "/template-library", "/template-builder", "/checker", "/audit-pdf", "/privacy-policy", "/settings", "/auth/callback", "/admin", "/shared", "/invite"];
+const PAGES = ["/", "/template-library", "/template-builder", "/create-document", "/checker", "/audit-pdf", "/privacy-policy", "/settings", "/auth/callback", "/admin", "/shared", "/invite"];
 
 /** Collects CSP violations reported by the page and its workers. */
 function recordCspViolations(page: Page) {

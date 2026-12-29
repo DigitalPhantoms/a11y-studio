@@ -93,6 +93,10 @@ Then open <http://localhost:3030/settings> and sign in. Sign in as **admin** for
 | `docs/api/openapi.yaml` | The API contract any backend can implement |
 | `docs/self-hosting.md` | Setup, configuration, and extension guide |
 
+## One-time documents
+
+Open **Create a Document** (`/create-document`) to write a document you need once, with no template. It has the same blocks, document setup, live preview, undo and redo as the Template Builder, and the same **Check & export** step. Text in double braces is printed as typed. Work is saved in the browser from the first edit and listed under **Unfinished Documents** in the **Document Library**. Under **More**, **Save as template** puts a copy in the **Template Library**, and **Create in bulk from a spreadsheet** saves a copy and opens it for bulk generation; in the copy, placeholders such as `{{client_name}}` become fields.
+
 ## Template workflow
 
 1. Open **Template Builder** and create headings, paragraphs, bulleted, numbered, or lettered lists, images, tables, and page breaks. Use the formatting toolbar in rich-text fields to apply bold, italic, strikethrough, links, and lists, and to mark selected words as another language (written to the PDF as a `Span` with its own `Lang`). In the **Document Setup** tab, optionally add a header and footer on every page, upload a header logo with alternative text, and choose whether the logo appears on the first page or every page. Repeated logos are marked as PDF artifacts. Page number alignment is independent from footer text alignment. Reorder content blocks by dragging, using the keyboard drag handle, or opening a block and selecting **Move up** and **Move down**. Take back a change with **Undo** and **Redo** at the top of the page, or Ctrl+Z and Ctrl+Shift+Z (Command on a Mac). The history lasts until you leave the page and is not saved.

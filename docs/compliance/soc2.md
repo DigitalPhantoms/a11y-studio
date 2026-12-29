@@ -23,7 +23,8 @@ build time and changes the scope; see
 - **Where user data lives:** only in the user's browser (IndexedDB, through
   `app/lib/platform/local-cache.ts`; `localStorage` where IndexedDB is
   unavailable, and for the theme choice).
-  Templates, drafts, finished documents, uploaded images, imported
+  Templates, drafts, documents made without a template (stored as drafts),
+  finished documents, uploaded images, imported
   spreadsheets, and PDFs opened for an audit are never sent to a server.
 - **Processing:** PDF generation, font subsetting (HarfBuzz WebAssembly),
   PDF preview (pdf.js), and the PDF audit (pdf-lib and pdf.js reading a file
