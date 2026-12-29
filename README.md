@@ -9,7 +9,7 @@ By default A11y Studio is a static site: work stays in each visitor's browser, P
 <!-- generated:readme-reports -->
 | Document | What it covers | Status |
 | --- | --- | --- |
-| [Security report](docs/reports/security-report.md) | SAST (Semgrep, Gitleaks, npm audit) and DAST (OWASP ZAP baseline, full and API scans): findings and triage | Last scan 2026-12-24 at `55b23c3` (full): 0 critical, 0 high, 3 medium, 2 low, 7 informational (unique findings); 0 open high or critical (blocking). |
+| [Security report](docs/reports/security-report.md) | SAST (Semgrep, Gitleaks, npm audit) and DAST (OWASP ZAP baseline, full and API scans): findings and triage | Last scan 2026-12-29 at `d26b4c4` (full): 0 critical, 0 high, 3 medium, 2 low, 8 informational (unique findings); 0 open high or critical (blocking). |
 | [Mutation testing report](docs/reports/mutation-report.md) | How well the unit tests catch deliberate bugs in the security and core logic (StrykerJS): scores per file and what survived | Last run 2026-12-24: 65.2% mutation score over 9 files. |
 | [Architecture report](docs/reports/architecture.md) | Components, data flow, trust boundaries, routes, modules, the API surface, security headers | Generated sections checked in CI |
 | [Installation and administration guide](docs/installation-and-administration.md) | Installing, building, deploying, configuring, operating, upgrading, backing up and troubleshooting | Generated sections checked in CI |

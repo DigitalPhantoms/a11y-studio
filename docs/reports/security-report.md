@@ -8,7 +8,7 @@ Commit IDs and pull requests from before this repository was published refer to 
 
 ## 1. Summary
 
-_Analysis of the scan of 2026-12-24 (commit `55b23c3`), which raised nothing new since the scan of 2026-12-23. CodeQL was not part of it: it runs only in the Security workflow, last on 2026-12-23. Rewrite this section when the generated results change._
+_Analysis of the scan of 2026-12-29 (commit `d26b4c4`), the first since the Create Document page was added. It raised no new low, medium or higher finding; one more informational cache note (10049) was already covered by a recorded decision. ZAP's reports don't name `/create-document`, so a separate ZAP baseline (passive) scan was pointed at that page the same day: 0 failures, and only warnings that already have a decision. CodeQL was not part of it: it runs only in the Security workflow, last on 2026-12-23. Rewrite this section when the generated results change._
 
 **No open critical or high findings.** CodeQL's first run in CI raised five high results, in three places, that the local scanners missed: the API's image type check, the rich-text sanitizer (three locations) and the docs generator. All are fixed, with regression tests. Two lower results are false positives. See section 5.5. Semgrep, Gitleaks, npm audit and ZAP found nothing in the application or API code.
 
@@ -50,17 +50,17 @@ _Analysis of the scan of 2026-12-24 (commit `55b23c3`), which raised nothing new
 ## 4. Results (generated)
 
 <!-- generated:security-summary -->
-Results recorded in [`security/results.json`](security/results.json). Last run: 2026-12-24, commit `55b23c3`, full mode.
+Results recorded in [`security/results.json`](security/results.json). Last run: 2026-12-29, commit `d26b4c4`, full mode.
 
 | Type | Tool | Version | Target | Scanned | High+ | Medium | Low | Info | Blocking |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| SAST | Semgrep | 1.189.0 | Source code (p/owasp-top-ten, p/typescript, p/javascript, p/react, p/nodejs, p/secrets, p/dockerfile) | 2026-12-24 (`55b23c3`, full) | 0 | 0 | 0 | 0 | 0 |
-| SAST | Gitleaks | v8.30.1 | Every commit in the git history | 2026-12-24 (`55b23c3`, full) | 0 | 0 | 0 | 0 | 0 |
-| SCA | npm audit (app) | 10.9.2 | package-lock.json, 566 packages | 2026-12-24 (`55b23c3`, full) | 0 | 0 | 0 | 0 | 0 |
-| SCA | npm audit (server) | 10.9.2 | server/package-lock.json, 45 packages | 2026-12-24 (`55b23c3`, full) | 0 | 0 | 0 | 0 | 0 |
-| DAST | OWASP ZAP baseline | 2.17.1 | Production build, local mode: spider + AJAX spider, passive rules | 2026-12-24 (`55b23c3`, full) | 0 | 2 | 2 | 3 | 0 |
-| DAST | OWASP ZAP full scan | 2.17.1 | Production build, local mode: spider + AJAX spider, active attack rules | 2026-12-24 (`55b23c3`, full) | 0 | 3 | 2 | 4 | 0 |
-| DAST | OWASP ZAP API scan | 2.17.1 | Reference API (server/), every route in docs/api/openapi.yaml, active rules, as an organization admin | 2026-12-24 (`55b23c3`, full) | 0 | 0 | 0 | 3 | 0 |
+| SAST | Semgrep | 1.189.0 | Source code (p/owasp-top-ten, p/typescript, p/javascript, p/react, p/nodejs, p/secrets, p/dockerfile) | 2026-12-29 (`d26b4c4`, full) | 0 | 0 | 0 | 0 | 0 |
+| SAST | Gitleaks | v8.30.1 | Every commit in the git history | 2026-12-29 (`d26b4c4`, full) | 0 | 0 | 0 | 0 | 0 |
+| SCA | npm audit (app) | 10.9.2 | package-lock.json, 739 packages | 2026-12-29 (`d26b4c4`, full) | 0 | 0 | 0 | 0 | 0 |
+| SCA | npm audit (server) | 10.9.2 | server/package-lock.json, 45 packages | 2026-12-29 (`d26b4c4`, full) | 0 | 0 | 0 | 0 | 0 |
+| DAST | OWASP ZAP baseline | 2.17.1 | Production build, local mode: spider + AJAX spider, passive rules | 2026-12-29 (`d26b4c4`, full) | 0 | 2 | 2 | 3 | 0 |
+| DAST | OWASP ZAP full scan | 2.17.1 | Production build, local mode: spider + AJAX spider, active attack rules | 2026-12-29 (`d26b4c4`, full) | 0 | 3 | 2 | 5 | 0 |
+| DAST | OWASP ZAP API scan | 2.17.1 | Reference API (server/), every route in docs/api/openapi.yaml, active rules, as an organization admin | 2026-12-29 (`d26b4c4`, full) | 0 | 0 | 0 | 3 | 0 |
 <!-- /generated:security-summary -->
 
 ## 5. Analysis
@@ -128,7 +128,7 @@ The two new tests fail on the code before the fix and pass after it.
 | medium | OWASP ZAP baseline | CSP: style-src unsafe-inline | CWE-693 | 5 URLs, e.g. / | Accepted risk | React style attributes and pdf.js page layout need inline styles. Styles are set through React style objects, never raw CSS strings from user input, and script injection stays blocked by script-src. |
 | medium | OWASP ZAP full scan | CSP: script-src unsafe-inline | CWE-693 | 5 URLs, e.g. / | Accepted risk | Next.js inlines hydration data in pre-rendered pages, and the theme script must run before first paint; nonces would force every page to render per request. Mitigated by allowing no third-party script origin, no raw HTML sinks (no dangerouslySetInnerHTML, innerHTML, eval or new Function), and sanitizeRichHtml on all rich text. Revisit when Next.js SRI is stable. See the CSP table in docs/compliance/soc2.md. |
 | medium | OWASP ZAP full scan | CSP: style-src unsafe-inline | CWE-693 | 5 URLs, e.g. / | Accepted risk | React style attributes and pdf.js page layout need inline styles. Styles are set through React style objects, never raw CSS strings from user input, and script injection stays blocked by script-src. |
-| medium | OWASP ZAP full scan | HTTP Only Site | CWE-311 | 1 URL, e.g. /?_rsc=1a8dp | Mitigated | The scan targets a local http server. Production must be served over HTTPS (installation and administration guide, section 4), and the app sends HSTS for two years with includeSubDomains. |
+| medium | OWASP ZAP full scan | HTTP Only Site | CWE-311 | 1 URL, e.g. /?_rsc=1owm3 | Mitigated | The scan targets a local http server. Production must be served over HTTPS (installation and administration guide, section 4), and the app sends HSTS for two years with includeSubDomains. |
 | low | OWASP ZAP baseline | Timestamp Disclosure - Unix | CWE-497 | 1 URL, e.g. /_next/static/media/pdf.worker.min.3rhk85vwt0vjb.mjs | False positive | Numeric constants inside the bundled pdf.js worker (pdf.worker.min.mjs), not timestamps from the server. |
 | low | OWASP ZAP baseline | Cross-Origin-Embedder-Policy Header Missing or Invalid | CWE-693 | 5 URLs, e.g. / | Accepted risk | Cross-Origin-Embedder-Policy enables cross-origin isolation (SharedArrayBuffer, precise timers), which the app does not use. The app loads no cross-origin resources and already sends Cross-Origin-Opener-Policy: same-origin. require-corp would risk breaking blob: workers and the PDF viewer for no gain. |
 | low | OWASP ZAP full scan | Timestamp Disclosure - Unix | CWE-497 | 1 URL, e.g. /_next/static/media/pdf.worker.min.3rhk85vwt0vjb.mjs | False positive | Numeric constants inside the bundled pdf.js worker (pdf.worker.min.mjs), not timestamps from the server. |
@@ -138,11 +138,12 @@ The two new tests fail on the code before the fix and pass after it.
 | info | OWASP ZAP API scan | Session Management Response Identified |  | 1 URL, e.g. /v1/me | Accepted risk | Informational. ZAP took the userId in GET /v1/me for a session identifier. It is the token's subject, not a secret; sessions are bearer tokens, never cookies. |
 | info | OWASP ZAP baseline | Non-Storable Content | CWE-524 | 2 URLs, e.g. /robots.txt | Accepted risk | Informational. robots.txt and sitemap.xml are not stored by caches; neither holds sensitive data. |
 | info | OWASP ZAP baseline | Storable and Cacheable Content | CWE-524 | 5 URLs, e.g. / | Accepted risk | Informational and intended. Content-hashed assets under /_next/static are immutable for a year, and pre-rendered pages are cacheable; none holds user data, which never reaches the server. |
-| info | OWASP ZAP baseline | Information Disclosure - Information in Browser localStorage | CWE-359 | 7 URLs, e.g. / | Accepted risk | The only value in localStorage on these pages is the theme preference (a11y-studio-theme: light or dark), disclosed in the Privacy Policy. Keeping work on the device is the app's design. |
+| info | OWASP ZAP baseline | Information Disclosure - Information in Browser localStorage | CWE-359 | 10 URLs, e.g. / | Accepted risk | The only value in localStorage on these pages is the theme preference (a11y-studio-theme: light or dark), disclosed in the Privacy Policy. Keeping work on the device is the app's design. |
 | info | OWASP ZAP full scan | Non-Storable Content | CWE-524 | 2 URLs, e.g. /robots.txt | Accepted risk | Informational. robots.txt and sitemap.xml are not stored by caches; neither holds sensitive data. |
+| info | OWASP ZAP full scan | Storable but Non-Cacheable Content | CWE-524 | 1 URL, e.g. /favicon.ico?favicon.117ezoe8m31dk.ico | Accepted risk | Informational. The favicon must be revalidated; it holds no sensitive data. |
 | info | OWASP ZAP full scan | Storable and Cacheable Content | CWE-524 | 5 URLs, e.g. / | Accepted risk | Informational and intended. Content-hashed assets under /_next/static are immutable for a year, and pre-rendered pages are cacheable; none holds user data, which never reaches the server. |
 | info | OWASP ZAP full scan | User Agent Fuzzer | CWE-0 | 5 URLs, e.g. / | Accepted risk | Informational. ZAP recorded the replies to varied User-Agent headers. The app has no access control that depends on the user agent, so there is nothing to bypass. |
-| info | OWASP ZAP full scan | Information Disclosure - Information in Browser localStorage | CWE-359 | 10 URLs, e.g. / | Accepted risk | The only value in localStorage on these pages is the theme preference (a11y-studio-theme: light or dark), disclosed in the Privacy Policy. Keeping work on the device is the app's design. |
+| info | OWASP ZAP full scan | Information Disclosure - Information in Browser localStorage | CWE-359 | 8 URLs, e.g. / | Accepted risk | The only value in localStorage on these pages is the theme preference (a11y-studio-theme: light or dark), disclosed in the Privacy Policy. Keeping work on the device is the app's design. |
 <!-- /generated:security-findings -->
 
 ## 7. Security controls in place

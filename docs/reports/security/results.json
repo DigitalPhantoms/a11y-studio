@@ -1,6 +1,6 @@
 {
-  "scannedAt": "2026-12-24T17:56:17.059Z",
-  "commit": "55b23c3",
+  "scannedAt": "2026-12-29T18:59:00.408Z",
+  "commit": "d26b4c4",
   "mode": "full",
   "tools": [
     {
@@ -10,8 +10,8 @@
       "target": "Source code (p/owasp-top-ten, p/typescript, p/javascript, p/react, p/nodejs, p/secrets, p/dockerfile)",
       "findings": [],
       "errors": 4,
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     },
     {
@@ -20,18 +20,18 @@
       "version": "v8.30.1",
       "target": "Every commit in the git history",
       "findings": [],
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     },
     {
       "tool": "npm audit (app)",
       "kind": "SCA",
       "version": "10.9.2",
-      "target": "package-lock.json, 566 packages",
+      "target": "package-lock.json, 739 packages",
       "findings": [],
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     },
     {
@@ -40,8 +40,8 @@
       "version": "10.9.2",
       "target": "server/package-lock.json, 45 packages",
       "findings": [],
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     },
     {
@@ -105,7 +105,7 @@
           "title": "Information Disclosure - Information in Browser localStorage",
           "severity": "info",
           "confidence": "3",
-          "location": "7 URLs, e.g. /",
+          "location": "10 URLs, e.g. /",
           "cwe": [
             "CWE-359"
           ]
@@ -135,8 +135,8 @@
           ]
         }
       ],
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     },
     {
@@ -176,7 +176,7 @@
           "title": "HTTP Only Site",
           "severity": "medium",
           "confidence": "2",
-          "location": "1 URL, e.g. /?_rsc=1a8dp",
+          "location": "1 URL, e.g. /?_rsc=1owm3",
           "cwe": [
             "CWE-311"
           ]
@@ -212,7 +212,7 @@
           "title": "Information Disclosure - Information in Browser localStorage",
           "severity": "info",
           "confidence": "3",
-          "location": "10 URLs, e.g. /",
+          "location": "8 URLs, e.g. /",
           "cwe": [
             "CWE-359"
           ]
@@ -242,6 +242,18 @@
           ]
         },
         {
+          "key": "zap:app:10049-2",
+          "rule": "10049-2",
+          "ruleId": "ZAP 10049-2",
+          "title": "Storable but Non-Cacheable Content",
+          "severity": "info",
+          "confidence": "2",
+          "location": "1 URL, e.g. /favicon.ico?favicon.117ezoe8m31dk.ico",
+          "cwe": [
+            "CWE-524"
+          ]
+        },
+        {
           "key": "zap:app:10104",
           "rule": "10104",
           "ruleId": "ZAP 10104",
@@ -254,8 +266,8 @@
           ]
         }
       ],
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     },
     {
@@ -299,8 +311,8 @@
           "cwe": []
         }
       ],
-      "scannedAt": "2026-12-24T17:56:17.060Z",
-      "commit": "55b23c3",
+      "scannedAt": "2026-12-29T18:59:00.408Z",
+      "commit": "d26b4c4",
       "mode": "full"
     }
   ]
